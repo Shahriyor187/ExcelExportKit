@@ -390,10 +390,18 @@ public static partial class ExcelConverter
         var firstColumn = usedRange.RangeAddress.FirstAddress.ColumnNumber;
         var lastColumn = usedRange.RangeAddress.LastAddress.ColumnNumber;
         ValidateSelectedCells(firstRow, lastRow, firstColumn, lastColumn, options);
+        if (options.HeaderRowNumber is int headerRow)
+        {
+            if (headerRow < firstRow || headerRow > lastRow)
+                throw new ArgumentOutOfRangeException(nameof(options.HeaderRowNumber));
+            firstRow = headerRow;
+        }
         var rawHeaders = Enumerable.Range(firstColumn, lastColumn - firstColumn + 1)
             .Select(col => worksheet.Cell(firstRow, col).GetFormattedString(CultureInfo.InvariantCulture).Trim())
             .ToList();
-        var headers = MakeUniqueHeaders(rawHeaders);
+        var sourceHeaders = MakeUniqueHeaders(rawHeaders);
+        var projection = ResolveColumnProjection(sourceHeaders, options.ColumnMappings);
+        var headers = projection.Select(p => p.Header).ToArray();
         var displayRows = new List<IReadOnlyList<string>>();
         // Only native JSON needs the second, typed representation. CSV, PDF,
         // Word and default JSON should not allocate a duplicate cell matrix.
@@ -406,9 +414,9 @@ public static partial class ExcelConverter
             cancellationToken.ThrowIfCancellationRequested();
             var display = new List<string>();
             List<object?>? typed = typedRows is null ? null : new List<object?>();
-            for (var col = firstColumn; col <= lastColumn; col++)
+            foreach (var column in projection)
             {
-                var cell = worksheet.Cell(row, col);
+                var cell = worksheet.Cell(row, firstColumn + column.Index);
                 var formatted = cell.GetFormattedString(CultureInfo.InvariantCulture);
                 display.Add(formatted);
                 if (typed is not null)
@@ -431,7 +439,7 @@ public static partial class ExcelConverter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (headers.Count == 0)
+        if (headers.Length == 0)
             throw new InvalidDataException("The worksheet has no columns.");
         return new SelectedWorksheet(headers, displayRows,
             typedRows is null

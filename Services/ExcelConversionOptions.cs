@@ -57,6 +57,12 @@ public sealed class ExcelConversionOptions
     /// </summary>
     public string? RangeAddress { get; set; }
 
+    /// <summary>Optional one-based worksheet header row within the selected range. Earlier rows are ignored.</summary>
+    public int? HeaderRowNumber { get; init; }
+
+    /// <summary>Optional ordered column projection by normalized header or zero-based index relative to the selected range.</summary>
+    public IReadOnlyList<ExcelColumnMapping>? ColumnMappings { get; init; }
+
     /// <summary>Skip rows whose selected cells contain no values.</summary>
     public bool SkipEmptyRows { get; set; }
 
