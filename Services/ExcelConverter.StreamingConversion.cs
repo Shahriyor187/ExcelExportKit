@@ -136,11 +136,53 @@ public static partial class ExcelConverter
             throw new ArgumentException("Output must be writable and distinct from input.", nameof(output));
         if (output.CanSeek && (output.Position != 0 || output.Length != 0))
             throw new ArgumentException("Seekable output must be empty and positioned at zero.", nameof(output));
-        var reader = TableReader(options);
         bool json = format == "json";
         char delimiter = format == "tsv" ? '\t' : options.CsvDelimiter;
         if (!json) ValidateCsvDelimiter(delimiter);
         var progress = ExportProgressTracker.Create(subscriber, options.ProgressIntervalRows, null, token);
+        var buffer = new StringBuilder();
+        bool first = true;
+        string[]? headers = null;
+        await using var rows = ReadProjectedRowsAsync(input, options, report, capture, mappings,
+            h => headers = h, token).GetAsyncEnumerator();
+        bool hasRow = await rows.MoveNextAsync().ConfigureAwait(false);
+        if (json) await output.WriteAsync(new byte[] { (byte)'[' }, token).ConfigureAwait(false);
+        else await WriteDelimited(headers!).ConfigureAwait(false);
+        while (hasRow)
+        {
+            var row = rows.Current;
+            if (json)
+            {
+                if (!first) await output.WriteAsync(new byte[] { (byte)',' }, token).ConfigureAwait(false);
+                var record = new Dictionary<string, object?>(headers!.Length, StringComparer.Ordinal);
+                for (int i = 0; i < headers.Length; i++)
+                    record.Add(headers[i], options.PreserveJsonTypes ? row[i] : StreamingDisplay(row[i]));
+                await JsonSerializer.SerializeAsync(output, record, cancellationToken: token).ConfigureAwait(false);
+                first = false;
+            }
+            else await WriteDelimited(row.Values.Select(StreamingDisplay)).ConfigureAwait(false);
+            progress?.RowWritten();
+            hasRow = await rows.MoveNextAsync().ConfigureAwait(false);
+        }
+        token.ThrowIfCancellationRequested();
+        if (json) await output.WriteAsync(new byte[] { (byte)']' }, token).ConfigureAwait(false);
+        await output.FlushAsync(token).ConfigureAwait(false);
+        progress?.Finish();
+
+        async Task WriteDelimited(IEnumerable<string> values)
+        {
+            buffer.Clear();
+            AppendSelectedCsvRow(buffer, values.Select(value => SafeCsvValue(value, options.CsvProtectFormulas)), delimiter);
+            await output.WriteAsync(Utf8WithoutBom.GetBytes(buffer.ToString()), token).ConfigureAwait(false);
+        }
+
+    }
+
+    private static async IAsyncEnumerable<ExcelRecord> ReadProjectedRowsAsync(Stream input, StreamingTableOptions options,
+        SchemaValidationReport? report, OperationCapture? capture, ExcelColumnMapping[]? mappings,
+        Action<string[]>? onHeaders, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+    {
+        var reader = TableReader(options);
         await using var rows = ReadRowsStreamingAsync(input, reader, token).GetAsyncEnumerator();
         if (!await rows.MoveNextAsync().ConfigureAwait(false) || rows.Current.RowNumber != reader.FirstRow)
             throw new InvalidDataException("The selected physical header row is missing.");
@@ -158,11 +200,7 @@ public static partial class ExcelConverter
         var sourceHeaders = MakeUniqueHeaders(headerValues);
         var projection = ResolveColumnProjection(sourceHeaders, mappings);
         var headers = projection.Select(p => p.Header).ToArray();
-        var buffer = new StringBuilder();
-        bool first = true;
-        if (json) await output.WriteAsync(new byte[] { (byte)'[' }, token).ConfigureAwait(false);
-        else await WriteDelimited(headers).ConfigureAwait(false);
-
+        onHeaders?.Invoke(headers);
         long firstData = reader.FirstRow + 1L + Math.Min(options.RowOffset, (long)reader.LastRow - reader.FirstRow);
         long next = firstData;
         while (await rows.MoveNextAsync().ConfigureAwait(false))
@@ -172,23 +210,17 @@ public static partial class ExcelConverter
             if (row.RowNumber < firstData) continue;
             // Materialize interior physical gaps only. Do not synthesize trailing rows after the last stored row.
             while (next < row.RowNumber)
-                await Emit(next++, Array.Empty<StreamingCell>()).ConfigureAwait(false);
-            await Emit(row.RowNumber, row.Cells).ConfigureAwait(false);
+                {
+                var gap = Project(next++, Array.Empty<StreamingCell>());
+                if (gap is not null) yield return gap;
+            }
+            var projected = Project(row.RowNumber, row.Cells);
+            if (projected is not null) yield return projected;
             next = (long)row.RowNumber + 1;
         }
         token.ThrowIfCancellationRequested();
-        if (json) await output.WriteAsync(new byte[] { (byte)']' }, token).ConfigureAwait(false);
-        await output.FlushAsync(token).ConfigureAwait(false);
-        progress?.Finish();
 
-        async Task WriteDelimited(IEnumerable<string> values)
-        {
-            buffer.Clear();
-            AppendSelectedCsvRow(buffer, values.Select(value => SafeCsvValue(value, options.CsvProtectFormulas)), delimiter);
-            await output.WriteAsync(Utf8WithoutBom.GetBytes(buffer.ToString()), token).ConfigureAwait(false);
-        }
-
-        async Task Emit(long rowNumber, IReadOnlyList<StreamingCell> cells)
+        ExcelRecord? Project(long rowNumber, IReadOnlyList<StreamingCell> cells)
         {
             token.ThrowIfCancellationRequested();
             if (width > options.MaxLogicalCells - logicalCells)
@@ -226,23 +258,13 @@ public static partial class ExcelConverter
                 typed[i] = value;
                 display[i] = StreamingDisplay(value);
             }
-            if (report?.ShouldSkip(invalid) == true) return;
+            if (report?.ShouldSkip(invalid) == true) return null;
             if (options.SkipEmptyRows && display.All(string.IsNullOrWhiteSpace))
             {
                 capture?.SkipEmptyRow();
-                return;
+                return null;
             }
-            if (json)
-            {
-                if (!first) await output.WriteAsync(new byte[] { (byte)',' }, token).ConfigureAwait(false);
-                var record = new Dictionary<string, object?>(projection.Length, StringComparer.Ordinal);
-                for (int i = 0; i < headers.Length; i++)
-                    record.Add(headers[i], options.PreserveJsonTypes ? typed[i] : display[i]);
-                await JsonSerializer.SerializeAsync(output, record, cancellationToken: token).ConfigureAwait(false);
-                first = false;
-            }
-            else await WriteDelimited(display).ConfigureAwait(false);
-            progress?.RowWritten();
+            return new ExcelRecord(rowNumber, headers, typed);
         }
     }
 }
