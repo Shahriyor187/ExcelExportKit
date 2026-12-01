@@ -1,0 +1,37 @@
+name: Phase 2 streaming benchmarks
+on:
+  pull_request:
+    branches: [master, "feat/phase-1-safe-file-output"]
+    paths: ["Services/**", "tests/ExcelExportKit.Benchmarks/**", ".github/workflows/phase2-benchmarks.yml"]
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: "Rows per trial"
+        type: choice
+        options: ["1000", "10000", "100000"]
+        default: "100000"
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/ExcelExportKit.Benchmarks/ExcelExportKit.Benchmarks.csproj -c Release
+      - name: Compare buffered and streaming conversion
+        env:
+          ROWS: ${{ inputs.rows || '100000' }}
+          REPEATS: ${{ github.event_name == 'workflow_dispatch' && '3' || '1' }}
+        run: |
+          python3 tests/ExcelExportKit.Benchmarks/phase2_benchmarks.py --dll tests/ExcelExportKit.Benchmarks/bin/Release/net10.0/ExcelExportKit.Benchmarks.dll --rows "$ROWS" --repeats "$REPEATS" --output "$RUNNER_TEMP/phase2.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: excelexportkit-phase2-benchmark
+          path: ${{ runner.temp }}/phase2.json
+          if-no-files-found: error

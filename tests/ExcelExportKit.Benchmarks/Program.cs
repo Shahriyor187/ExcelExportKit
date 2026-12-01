@@ -3,6 +3,12 @@ using System.Text.Json;
 using ClosedXML.Excel;
 using ExportFiles.Services;
 
+if (args.Length > 0 && args[0] == "--phase2")
+{
+    await Phase2Benchmark.RunAsync(args);
+    return 0;
+}
+
 if (args.SequenceEqual(new[] { "--progress" }))
 {
     await ProgressBenchmark.RunAsync();
