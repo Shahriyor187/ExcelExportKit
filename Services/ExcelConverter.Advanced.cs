@@ -417,7 +417,7 @@ public static partial class ExcelConverter
             foreach (var column in projection)
             {
                 var cell = worksheet.Cell(row, firstColumn + column.Index);
-                if (column.Mapping is { HasValuePolicy: true } mapping)
+                if (column.Mapping is { } mapping && (mapping.HasValuePolicy || mapping.Schema is not null))
                 {
                     object? native = cell.DataType switch
                     {
@@ -428,9 +428,19 @@ public static partial class ExcelConverter
                         XLDataType.Blank => null,
                         _ => cell.GetFormattedString(CultureInfo.InvariantCulture)
                     };
-                    var transformed = mapping.Transform(native);
-                    display.Add(Convert.ToString(transformed, CultureInfo.InvariantCulture) ?? string.Empty);
-                    typed?.Add(transformed);
+                    mapping.Schema?.Validate(native, true, row, sourceHeaders[column.Index]);
+                    if (mapping.HasValuePolicy)
+                    {
+                        var transformed = mapping.Transform(native);
+                        display.Add(Convert.ToString(transformed, CultureInfo.InvariantCulture) ?? string.Empty);
+                        typed?.Add(transformed);
+                    }
+                    else
+                    {
+                        // Validation alone must not alter the original display or typed serialization.
+                        display.Add(cell.GetFormattedString(CultureInfo.InvariantCulture));
+                        typed?.Add(native is TimeSpan span ? span.ToString() : native);
+                    }
                 }
                 else
                 {

@@ -19,6 +19,9 @@ public sealed record ExcelColumnMapping(string? SourceHeader = null, int? Source
     /// <summary>Target zone for UTC DateTime or DateTimeOffset values.</summary>
     public TimeZoneInfo? TimeZone { get; init; }
 
+    /// <summary>Optional strict validation of the original native cell value before conversion.</summary>
+    public ColumnSchema? Schema { get; init; }
+
     internal bool HasValuePolicy => ValueConverter is not null || Format is not null ||
         Culture is not null || NullText is not null || TimeZone is not null;
 
@@ -62,15 +65,24 @@ public static partial class ExcelConverter
             var map = mappings[i];
             if (map is null || (map.SourceHeader is null) == (map.SourceIndex is null))
                 throw new ArgumentException("Choose exactly one source header or index.", nameof(mappings));
+            map.Schema?.ValidateDefinition();
             int index;
             if (map.SourceIndex is int selectedIndex)
             {
                 if (selectedIndex < 0 || selectedIndex >= headers.Count)
+                {
+                    if (map.Schema?.Required == true)
+                        throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, $"Index {selectedIndex}");
                     throw new ArgumentException("Source column index is outside the selected range.", nameof(mappings));
+                }
                 index = selectedIndex;
             }
             else if (!lookup.TryGetValue(map.SourceHeader!, out index))
+            {
+                if (map.Schema?.Required == true)
+                    throw new SchemaValidationException(SchemaErrorCode.MissingField, 0, map.SourceHeader!);
                 throw new ArgumentException("Unknown source header.", nameof(mappings));
+            }
             var output = map.OutputHeader ?? headers[index];
             if (string.IsNullOrWhiteSpace(output) || !usedSources.Add(index) || !usedHeaders.Add(output))
                 throw new ArgumentException("Source columns and nonempty output headers must be unique.", nameof(mappings));
