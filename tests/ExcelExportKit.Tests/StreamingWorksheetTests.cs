@@ -8,7 +8,7 @@ namespace ExcelExportKit.Tests;
 
 public sealed class StreamingWorksheetTests
 {
-    private static MemoryStream Workbook(bool formula = false, bool invalid = false)
+    private static MemoryStream Workbook(bool formula = false, bool invalid = false, string sharedIndex = "0", bool includeTable = true)
     {
         var input = new MemoryStream();
         using (var doc = SpreadsheetDocument.Create(input, SpreadsheetDocumentType.Workbook))
@@ -21,14 +21,20 @@ public sealed class StreamingWorksheetTests
                 new Cell { CellReference = "A2", DataType = CellValues.InlineString, InlineString = new InlineString(new Text("Alpha")) },
                 new Cell { CellReference = "C2", CellValue = new CellValue("12.5") },
                 new Cell { CellReference = "D2", DataType = CellValues.Boolean, CellValue = new CellValue("1") },
-                new Cell { CellReference = "E2", DataType = CellValues.SharedString, CellValue = new CellValue("0") }
+                new Cell { CellReference = "E2", DataType = CellValues.SharedString, CellValue = new CellValue(sharedIndex) }
             ) { RowIndex = 2 });
             var last = new Cell { CellReference = invalid ? "A3" : "A5", CellValue = new CellValue("42") };
             if (formula) last.CellFormula = new CellFormula("40+2");
             data.Append(new Row(last) { RowIndex = 5 });
             sheet.Worksheet = new Worksheet(data);
-            var strings = book.AddNewPart<SharedStringTablePart>();
-            strings.SharedStringTable = new SharedStringTable(new SharedStringItem(new Text("Shared")));
+            if (includeTable)
+            {
+                var strings = book.AddNewPart<SharedStringTablePart>();
+                strings.SharedStringTable = new SharedStringTable(
+                    new SharedStringItem(new Text("Shared")),
+                    new SharedStringItem(new Run(new Text("  café ") { Space = SpaceProcessingModeValues.Preserve }), new Run(new Text("世界"))),
+                    new SharedStringItem(new Text("")));
+            }
             book.Workbook.Append(new Sheets(new Sheet { Id = book.GetIdOfPart(sheet), SheetId = 1, Name = "Data" }));
             book.Workbook.Save();
         }
@@ -131,6 +137,93 @@ public sealed class StreamingWorksheetTests
             await foreach (var row in ExcelConverter.ReadRowsStreamingAsync(path)) { Assert.Equal(2, row.RowNumber); break; }
             using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             Assert.True(exclusive.CanRead);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData("0", "Shared")]
+    [InlineData("1", "  café 世界")]
+    [InlineData("2", "")]
+    public async Task ResolvesSharedTextIncludingRichRunsAndEmptyStrings(string id, string expected)
+    {
+        using var input = Workbook(sharedIndex: id);
+        var rows = await Read(input, new StreamingWorksheetOptions { ResolveSharedStrings = true });
+        var cell = rows[0].Cells.Single(c => c.ColumnNumber == 5);
+        Assert.Equal(StreamingCellKind.Text, cell.Kind);
+        Assert.Equal(expected, cell.RawValue);
+        Assert.True(input.CanRead);
+    }
+
+    [Theory]
+    [InlineData("3", true)]
+    [InlineData("0", false)]
+    public async Task RejectsUnresolvableSharedString(string id, bool table)
+    {
+        using var input = Workbook(sharedIndex: id, includeTable: table);
+        await Assert.ThrowsAsync<InvalidDataException>(() => Read(input, new StreamingWorksheetOptions { ResolveSharedStrings = true }));
+    }
+
+    [Theory]
+    [InlineData(2, 1000, 100)]
+    [InlineData(10, 12, 100)]
+    [InlineData(10, 1000, 5)]
+    public async Task LimitsAndBuildFailureCleanUp(int count, long bytes, int length)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var input = Workbook();
+            await Assert.ThrowsAsync<InvalidDataException>(() => Read(input, new StreamingWorksheetOptions
+            {
+                ResolveSharedStrings = true, MaxSharedStrings = count,
+                MaxSharedStringStoreBytes = bytes, MaxSharedStringLength = length,
+                TemporaryDirectory = dir.FullName
+            }));
+            Assert.Empty(dir.EnumerateFileSystemInfos());
+            Assert.True(input.CanRead);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StoreCleanupOnEarlyExitOrCancellation(bool cancel)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var input = Workbook();
+            using var cts = new CancellationTokenSource();
+            await using (var iterator = ExcelConverter.ReadRowsStreamingAsync(input,
+                new StreamingWorksheetOptions { ResolveSharedStrings = true, TemporaryDirectory = dir.FullName },
+                cts.Token).GetAsyncEnumerator())
+            {
+                Assert.True(await iterator.MoveNextAsync());
+                Assert.Single(dir.GetDirectories());
+                if (cancel)
+                {
+                    cts.Cancel();
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { await iterator.MoveNextAsync(); });
+                }
+            }
+            Assert.Empty(dir.EnumerateFileSystemInfos());
+            Assert.True(input.CanRead);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task RawModeDoesNotCreateStoreOrEnforceResolutionLimits()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var input = Workbook();
+            var rows = await Read(input, new StreamingWorksheetOptions { MaxSharedStrings = 1, TemporaryDirectory = dir.FullName });
+            Assert.Equal(StreamingCellKind.SharedStringIndex, rows[0].Cells.Last().Kind);
+            Assert.Empty(dir.EnumerateFileSystemInfos());
         }
         finally { dir.Delete(true); }
     }

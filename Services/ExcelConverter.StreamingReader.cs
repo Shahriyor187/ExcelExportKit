@@ -14,7 +14,7 @@ public enum StreamingCellKind
 }
 
 /// <summary>One physically stored cell. ColumnNumber is one-based. RawValue is the stored lexical value,
-/// or concatenated inline text. SharedStringIndex is not resolved in this reader.</summary>
+/// or concatenated text. With ResolveSharedStrings enabled, shared strings are emitted as Text.</summary>
 public sealed record StreamingCell(int ColumnNumber, StreamingCellKind Kind, string? RawValue,
     uint? StyleIndex, bool HasFormula);
 
@@ -32,6 +32,14 @@ public sealed class StreamingWorksheetOptions
     public int LastColumn { get; init; } = 16_384;
     /// <summary>Allow formula cells, returning only their stored cached values, which may be missing or stale.</summary>
     public bool AllowCachedFormulas { get; init; }
+    /// <summary>Resolve shared-string indexes using a private bounded on-disk store. Default retains raw indexes.</summary>
+    public bool ResolveSharedStrings { get; init; }
+    /// <summary>Maximum number of shared-string entries indexed when resolution is enabled.</summary>
+    public int MaxSharedStrings { get; init; } = 2_000_000;
+    /// <summary>Maximum combined logical bytes of the shared-string index and UTF-8 data files.</summary>
+    public long MaxSharedStringStoreBytes { get; init; } = 256L * 1024 * 1024;
+    /// <summary>Maximum UTF-16 code units in one resolved string. Checked after reading one XML item.</summary>
+    public int MaxSharedStringLength { get; init; } = 32_767;
     public long MaxWorkbookFileBytes { get; init; } = 64L * 1024 * 1024;
     public long MaxUncompressedWorkbookBytes { get; init; } = 256L * 1024 * 1024;
     public int MaxWorkbookArchiveEntries { get; init; } = 4096;
@@ -86,6 +94,8 @@ public static partial class ExcelConverter
         if (workbook.GetPartById(id) is not WorksheetPart part)
             throw new NotSupportedException("The requested sheet is not a worksheet.");
 
+        using var strings = options.ResolveSharedStrings && workbook.SharedStringTablePart is { } stringPart
+            ? SharedStringStore.Build(stringPart, options, cancellationToken) : null;
         using var reader = OpenXmlReader.Create(part);
         int previousRow = 0;
         long emittedCells = 0;
@@ -117,7 +127,14 @@ public static partial class ExcelConverter
                 if (emittedCells >= options.MaxCells)
                     throw new InvalidDataException("Selected stored cells exceed the configured limit.");
                 emittedCells++;
-                cells.Add(ReadRawCell(cell, column, options.AllowCachedFormulas));
+                var raw = ReadRawCell(cell, column, options.AllowCachedFormulas);
+                if (options.ResolveSharedStrings && raw.Kind == StreamingCellKind.SharedStringIndex)
+                {
+                    if (strings is null) throw new InvalidDataException("Shared string table is missing.");
+                    var value = strings.Get(int.Parse(raw.RawValue!, CultureInfo.InvariantCulture), cancellationToken);
+                    raw = raw with { Kind = StreamingCellKind.Text, RawValue = value };
+                }
+                cells.Add(raw);
             }
             yield return new StreamingWorksheetRow(rowNumber, cells.AsReadOnly());
         }
@@ -131,6 +148,9 @@ public static partial class ExcelConverter
         if (options.FirstRow < 1 || options.LastRow > 1_048_576 || options.LastRow < options.FirstRow ||
             options.FirstColumn < 1 || options.LastColumn > 16_384 || options.LastColumn < options.FirstColumn)
             throw new ArgumentException("Invalid worksheet bounds.", nameof(options));
+        if (options.ResolveSharedStrings &&
+            (options.MaxSharedStrings <= 0 || options.MaxSharedStringStoreBytes <= 0 || options.MaxSharedStringLength <= 0))
+            throw new ArgumentException("Shared string resource limits must be positive.", nameof(options));
         if (options.MaxWorkbookFileBytes <= 0 || options.MaxUncompressedWorkbookBytes <= 0 ||
             options.MaxWorkbookArchiveEntries <= 0 || options.MaxBufferedInputBytes <= 0 || options.MaxCells <= 0)
             throw new ArgumentException("Reader resource limits must be positive.", nameof(options));
