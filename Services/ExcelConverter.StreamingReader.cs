@@ -81,7 +81,7 @@ public static partial class ExcelConverter
             TemporaryDirectory = options.TemporaryDirectory
         };
         await using var lease = await PrepareWorkbookInputAsync(input, limits, cancellationToken).ConfigureAwait(false);
-        ValidateWorkbookInput(lease.Stream, limits, cancellationToken);
+        ValidateWorkbookInput(lease.Stream, limits, cancellationToken, rejectDuplicateEntries: true);
         using var document = SpreadsheetDocument.Open(new BorrowedStream(lease.Stream), false);
         var workbook = document.WorkbookPart ?? throw new InvalidDataException("Workbook part is missing.");
         var sheets = workbook.Workbook.Sheets?.Elements<Sheet>().ToArray()
@@ -105,8 +105,10 @@ public static partial class ExcelConverter
             if (!reader.IsStartElement || reader.ElementType != typeof(Row)) continue;
             // Load only the current row; never access WorksheetPart.Worksheet.
             var row = (Row)reader.LoadCurrentElement();
+            if (row.RowIndex?.Value is uint explicitIndex && explicitIndex > 1_048_576)
+                throw new InvalidDataException("Worksheet row index exceeds Excel bounds.");
             int rowNumber = row.RowIndex?.Value is uint index
-                ? checked((int)index) : checked(previousRow + 1);
+                ? (int)index : checked(previousRow + 1);
             if (rowNumber <= previousRow || rowNumber > 1_048_576)
                 throw new InvalidDataException("Invalid or out-of-order worksheet row index.");
             previousRow = rowNumber;
@@ -186,13 +188,13 @@ public static partial class ExcelConverter
                 .Select(e => e is Text t ? t.Text : e is Run run ? run.Text?.Text : null));
             kind = StreamingCellKind.Text;
         }
-        else if (value is null) kind = StreamingCellKind.Blank;
         else if (type == CellValues.SharedString)
         {
             if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                 throw new InvalidDataException("Invalid shared string index.");
             kind = StreamingCellKind.SharedStringIndex;
         }
+        else if (value is null) kind = StreamingCellKind.Blank;
         else if (type == CellValues.Boolean)
         {
             if (value is not ("0" or "1")) throw new InvalidDataException("Invalid boolean cell value.");

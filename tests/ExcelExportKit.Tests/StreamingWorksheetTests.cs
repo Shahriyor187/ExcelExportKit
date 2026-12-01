@@ -227,4 +227,64 @@ public sealed class StreamingWorksheetTests
         }
         finally { dir.Delete(true); }
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("-1")]
+    [InlineData("2147483648")]
+    public async Task MalformedSharedIndexFailsWithoutLeakingStore(string index)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var input = Workbook(sharedIndex: index);
+            await Assert.ThrowsAsync<InvalidDataException>(() => Read(input, new StreamingWorksheetOptions
+            { ResolveSharedStrings = true, TemporaryDirectory = dir.FullName }));
+            Assert.Empty(dir.EnumerateFileSystemInfos());
+            Assert.True(input.CanRead);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task MissingSharedIndexValueIsNotSilentlyBlank()
+    {
+        using var input = Workbook();
+        using (var doc = SpreadsheetDocument.Open(input, true))
+        {
+            var sheet = doc.WorkbookPart!.WorksheetParts.Single();
+            var cell = sheet.Worksheet.Descendants<Cell>().Single(c => c.CellReference?.Value == "E2");
+            cell.CellValue = null;
+            sheet.Worksheet.Save();
+        }
+        input.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Read(input, new StreamingWorksheetOptions { ResolveSharedStrings = true }));
+    }
+
+    [Fact]
+    public async Task RejectsOutOfBoundsUnsignedRowIndex()
+    {
+        using var input = Workbook();
+        using (var doc = SpreadsheetDocument.Open(input, true))
+        {
+            var sheet = doc.WorkbookPart!.WorksheetParts.Single();
+            sheet.Worksheet.Descendants<Row>().Last().RowIndex = uint.MaxValue;
+            sheet.Worksheet.Save();
+        }
+        input.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Read(input));
+    }
+
+    [Fact]
+    public async Task RejectsAmbiguousDuplicateArchiveEntries()
+    {
+        using var input = Workbook();
+        using (var zip = new System.IO.Compression.ZipArchive(input, System.IO.Compression.ZipArchiveMode.Update, true))
+        {
+            zip.CreateEntry("xl/workbook.xml");
+        }
+        input.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Read(input));
+        Assert.True(input.CanRead);
+    }
 }

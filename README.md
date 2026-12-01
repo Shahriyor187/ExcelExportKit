@@ -422,3 +422,7 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE.txt).
 ## Additional v2.1 performance checks
 
 The benchmark worker now includes TSV, and the Python runner parses every CSV and TSV record to check ordering and representative escaped fields. Run `dotnet run -c Release --project tests/ExcelExportKit.Benchmarks -- --progress` to compare CSV progress enabled and disabled. See [v2.1.0 release notes](https://github.com/Shahriyor187/ExcelExportKit/blob/master/docs/RELEASE_V2_1_NOTES.md).
+
+## Forward-only XLSX extraction and conversion (Phase 2 preview, unreleased)
+
+`ReadRowsStreamingAsync` enumerates sparse physical rows. `ConvertStreamingAsync` and `ConvertStreamingFileAsync` convert raw worksheet values to CSV, TSV and JSON with bounded shared-string resolution, schema policies and safe-file summaries. See [reader](docs/PHASE_2C_STREAMING_READER.md), [shared strings](docs/PHASE_2D_SHARED_STRINGS.md), [conversion](docs/PHASE_2E_STREAMING_CONVERSION.md) and [benchmarks](docs/PHASE_2G_BENCHMARKS.md). These are not published v2.1.0 APIs. Use the existing engine for Excel display formatting and PDF/DOCX.

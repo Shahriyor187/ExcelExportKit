@@ -18,7 +18,7 @@ public static partial class ExcelConverter
         ValidateWorkbookInput(input, options, cancellationToken);
     }
 
-    private static void ValidateWorkbookInput(Stream input, ExcelConversionOptions options, CancellationToken cancellationToken)
+    private static void ValidateWorkbookInput(Stream input, ExcelConversionOptions options, CancellationToken cancellationToken, bool rejectDuplicateEntries = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(options);
@@ -33,7 +33,7 @@ public static partial class ExcelConverter
             throw new InvalidDataException(
                 $"Workbook file exceeds the configured maximum of {maxFileBytes} bytes.");
 
-        if (options.MaxUncompressedWorkbookBytes is null &&
+        if (!rejectDuplicateEntries && options.MaxUncompressedWorkbookBytes is null &&
             options.MaxWorkbookArchiveEntries is null)
             return;
 
@@ -48,6 +48,9 @@ public static partial class ExcelConverter
             archive.Entries.Count > maxEntries)
             throw new InvalidDataException(
                 $"Workbook archive contains more than {maxEntries} entries.");
+
+        if (rejectDuplicateEntries && archive.Entries.Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != archive.Entries.Count)
+            throw new InvalidDataException("Workbook archive contains ambiguous duplicate entry names.");
 
         if (options.MaxUncompressedWorkbookBytes is not long maxUncompressedBytes)
             return;
