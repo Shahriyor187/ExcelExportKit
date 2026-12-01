@@ -1,0 +1,7 @@
+# Phase 1G — successful operation summaries
+
+ConvertFileAsync returns a ConversionFileResult with Summary populated only on success. It reports normalized format, selected physical data rows after slicing, emitted logical data rows, schema-filtered rows, empty-filtered rows, validation mode, invalid cell count, omitted warning count and a bounded immutable warning snapshot. Header and out-of-window rows are excluded. For styled or print-layout PDF, logical row statistics are null (not zero): repeated headers, merged geometry and print chunks do not share table extraction semantics. Validation mappings remain unsupported there.
+
+Existing Progress callbacks keep their cadence and exceptions propagate. Internal capture is synchronous, not dependent on caller progress delivery. A fresh internal validation report forwards observations to the supplied cumulative report, so summaries never include earlier runs' warnings. The cap applies separately to each operation snapshot and caller report. The default is strict. Failed operations throw and produce no publication result; the supplied report may contain partial observations. Snapshot creation precedes the publication rename. Legacy APIs and positional result constructor remain unchanged. This covers ConvertFileAsync only; other stream/path APIs retain their existing contracts.
+
+Example: var result = await ExcelConverter.ConvertFileAsync("input.xlsx", "output.json", "json", options); Console.WriteLine(result.Summary!.RowsWritten);

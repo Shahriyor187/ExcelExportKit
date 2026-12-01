@@ -6,13 +6,17 @@ namespace ExportFiles.Services;
 /// <param name="OutputPath">Absolute destination path.</param>
 /// <param name="OutputBytes">Final file length in bytes.</param>
 /// <param name="Elapsed">Elapsed time measured for the operation.</param>
-public sealed record ConversionFileResult(string OutputPath, long OutputBytes, TimeSpan Elapsed);
+public sealed record ConversionFileResult(string OutputPath, long OutputBytes, TimeSpan Elapsed)
+{
+    /// <summary>Operation-specific statistics, populated by successful safe-file APIs.</summary>
+    public OperationSummary? Summary { get; init; }
+}
 
 internal static class SafeFileOutput
 {
     internal static async Task<ConversionFileResult> WriteAsync(
         string outputFile, long? maxOutputBytes, Func<Stream, CancellationToken, Task> write,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<OperationSummary> summarize)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputFile);
         if (maxOutputBytes is <= 0)
@@ -50,10 +54,11 @@ internal static class SafeFileOutput
             if (maxOutputBytes is long limit && bytes > limit)
                 throw new IOException($"Final output size {bytes} bytes exceeds the limit of {limit} bytes.");
 
+            var summary = summarize();
             cancellationToken.ThrowIfCancellationRequested();
             // Same-filesystem rename is the publication boundary. Do not check cancellation after it.
             File.Move(stage, fullPath, overwrite: true);
-            return new ConversionFileResult(fullPath, bytes, clock.Elapsed);
+            return new ConversionFileResult(fullPath, bytes, clock.Elapsed) { Summary = summary };
         }
         finally
         {

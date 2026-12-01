@@ -412,6 +412,7 @@ public static partial class ExcelConverter
         for (var row = dataStart; row <= dataEnd; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            options.Capture?.SelectRow();
             bool invalid = false;
             var display = new List<string>();
             List<object?>? typed = typedRows is null ? null : new List<object?>();
@@ -467,7 +468,10 @@ public static partial class ExcelConverter
             rowExtracted?.Invoke(row);
             if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
             if (options.SkipEmptyRows && display.All(string.IsNullOrWhiteSpace))
+            {
+                options.Capture?.SkipEmptyRow();
                 continue;
+            }
             displayRows.Add(display);
             if (typed is not null)
                 typedRows!.Add(typed);

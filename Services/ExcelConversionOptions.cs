@@ -15,7 +15,8 @@ public enum InputBufferingMode
 public sealed class ExcelConversionOptions
 {
     /// <summary>Optional row progress notifications. Await the export itself to determine success.</summary>
-    public IProgress<ExportProgress>? Progress { get; init; }
+    public IProgress<ExportProgress>? Progress { get => progress; init => progress = value; }
+    private IProgress<ExportProgress>? progress;
     /// <summary>Number of data rows between progress notifications.</summary>
     public int ProgressIntervalRows { get; init; } = 1000;
 
@@ -64,7 +65,19 @@ public sealed class ExcelConversionOptions
     public IReadOnlyList<ExcelColumnMapping>? ColumnMappings { get; init; }
 
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
-    public SchemaValidationReport? ValidationReport { get; init; }
+    public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
+    private SchemaValidationReport? validationReport;
+
+    internal OperationCapture? Capture { get; private set; }
+
+    internal ExcelConversionOptions WithOperationCapture(OperationCapture capture)
+    {
+        var copy = (ExcelConversionOptions)MemberwiseClone();
+        copy.progress = capture;
+        copy.validationReport = capture.Report;
+        copy.Capture = capture;
+        return copy;
+    }
 
     /// <summary>Skip rows whose selected cells contain no values.</summary>
     public bool SkipEmptyRows { get; set; }

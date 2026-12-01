@@ -19,7 +19,12 @@ public static partial class ExcelConverter
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             throw new ArgumentException("Input and output paths must be distinct.", nameof(outputFile));
 
-        Func<Stream, CancellationToken, Task> write = format.ToLowerInvariant() switch
+        options ??= new ExcelConversionOptions();
+        var normalizedFormat = format.ToLowerInvariant();
+        var capture = new OperationCapture(options.Progress, options.ValidationReport, normalizedFormat,
+            normalizedFormat == "pdf" && (options.PdfPreserveCellFormatting || options.PdfUseWorksheetPrintSettings));
+        options = options.WithOperationCapture(capture);
+        Func<Stream, CancellationToken, Task> write = normalizedFormat switch
         {
             "csv" => (output, token) => ToCSVAsync(inputFile, output, options, token),
             "tsv" => (output, token) => ToTSVAsync(inputFile, output, options, token),
@@ -28,6 +33,6 @@ public static partial class ExcelConverter
             "docx" => (output, token) => ToWordAsync(inputFile, output, options, token),
             _ => throw new ArgumentOutOfRangeException(nameof(format))
         };
-        return SafeFileOutput.WriteAsync(outputFile, maxOutputBytes, write, cancellationToken);
+        return SafeFileOutput.WriteAsync(outputFile, maxOutputBytes, write, cancellationToken, capture.Snapshot);
     }
 }
