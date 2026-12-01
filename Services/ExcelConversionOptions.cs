@@ -62,7 +62,8 @@ public sealed class ExcelConversionOptions
     public int? HeaderRowNumber { get; init; }
 
     /// <summary>Optional ordered column projection by normalized header or zero-based index relative to the selected range.</summary>
-    public IReadOnlyList<ExcelColumnMapping>? ColumnMappings { get; init; }
+    public IReadOnlyList<ExcelColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
+    private IReadOnlyList<ExcelColumnMapping>? columnMappings;
 
     /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
     public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
@@ -75,6 +76,8 @@ public sealed class ExcelConversionOptions
         var copy = (ExcelConversionOptions)MemberwiseClone();
         copy.progress = capture;
         copy.validationReport = capture.Report;
+        copy.columnMappings = ColumnMappings?.Select(m => m is null ? null! : m with
+        { Culture = m.Culture is null ? null : System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
         copy.Capture = capture;
         return copy;
     }

@@ -7,7 +7,38 @@
 Convert Excel worksheets (`.xlsx`) to CSV, TSV, JSON, PDF and Word (DOCX), with worksheet selection, optional PDF formatting and batch conversion. Version 2.1.0 includes dedicated TSV conversion, row windows, stream input/output and progress reporting.
 
 
-> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/ExcelExportKit/2.1.0). All features described below are available in v2.1.0. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/ExcelExportKit/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production.
+> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/ExcelExportKit/2.1.0). The released features below are available in v2.1.0; the separately marked Phase 1 preview section is unreleased. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/ExcelExportKit/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production.
+
+## Phase 1 production conversion pipeline (unreleased preview)
+
+These APIs are on the Phase 1 development branch and **are not yet available in the published v2.1.0 package**.
+
+```csharp
+using ExportFiles.Services;
+
+var report = new SchemaValidationReport(SchemaValidationMode.SkipInvalidRow, maxWarnings: 100);
+var options = new ExcelConversionOptions
+{
+    PreserveJsonTypes = true,
+    ColumnMappings = [
+        new(SourceHeader: "Score", OutputHeader: "Points") {
+            Schema = new ColumnSchema { Required = true, AllowNull = false, ExpectedType = typeof(double), Minimum = 0, Maximum = 1600 }
+        },
+        new(SourceHeader: "Email") { ValueConverter = _ => "[redacted]" }
+    ],
+    ValidationReport = report
+};
+var result = await ExcelConverter.ConvertFileAsync(
+    "input.xlsx", "output.json", "json", options, maxOutputBytes: 10 * 1024 * 1024);
+Console.WriteLine(result.Summary!.RowsWritten);
+```
+
+Safe-file conversion stages the destination, enforces a staging byte budget and returns operation-specific statistics after successful publication. Column mapping supports selection by normalized header or relative index, aliases, explicit header row, source validation and value transformation. Strict validation is default; replacing invalid cells or skipping invalid rows is opt-in. Warnings are bounded; caller reports may accumulate observations even on failure.
+
+The mapping pipeline applies to CSV, TSV, JSON, plain PDF and DOCX. Styled/print-layout PDF rejects mapping and reports unavailable logical row statistics. PDF/DOCX intermediate rendering files are not bounded by the staging output budget. ClosedXML still loads the workbook in memory; this is not a forward-only XLSX reader. Use application-controlled directories and OS resource limits for untrusted workloads. Publication is not a crash-durability or multi-writer transaction guarantee.
+
+See [acceptance checklist](docs/PHASE_1H_ACCEPTANCE.md) and [operation summaries](docs/PHASE_1G_OPERATION_SUMMARIES.md).
+
 
 ## Requirements
 
