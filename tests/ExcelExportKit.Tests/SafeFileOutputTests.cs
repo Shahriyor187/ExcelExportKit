@@ -89,5 +89,32 @@ public sealed class SafeFileOutputTests : IDisposable
         Assert.Equal(original, File.ReadAllBytes(input));
     }
 
+
+    [Theory]
+    [InlineData("tsv")]
+    [InlineData("json")]
+    [InlineData("pdf")]
+    [InlineData("docx")]
+    public async Task AllFormatsRejectTinyBudget(string format)
+    {
+        await Assert.ThrowsAnyAsync<IOException>(() =>
+            ExcelConverter.ConvertFileAsync(input, destination, format, maxOutputBytes: 1));
+        Assert.Equal("original", File.ReadAllText(destination));
+        Assert.Empty(Directory.GetDirectories(directory));
+    }
+
+    [Theory]
+    [InlineData("tsv")]
+    [InlineData("json")]
+    [InlineData("pdf")]
+    [InlineData("docx")]
+    public async Task AllFormatsPublishWithinBudget(string format)
+    {
+        var result = await ExcelConverter.ConvertFileAsync(input, destination, format, maxOutputBytes: 1024 * 1024);
+        Assert.Equal(new FileInfo(destination).Length, result.OutputBytes);
+        Assert.InRange(result.OutputBytes, 2, 1024 * 1024);
+        Assert.Empty(Directory.GetDirectories(directory));
+    }
+
     public void Dispose() => Directory.Delete(directory, recursive: true);
 }

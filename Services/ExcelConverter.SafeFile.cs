@@ -5,7 +5,7 @@ public static partial class ExcelConverter
     /// <summary>
     /// Converts a workbook to a staged file using the stream API's input safety defaults.
     /// Supported formats are csv, tsv, json, pdf and docx (case insensitive).
-    /// The optional positive size limit is a final-file check, not a temporary storage or memory quota.
+    /// The optional positive size limit bounds writes to the staging file, not renderer scratch space or memory.
     /// The destination remains unchanged on failure or cancellation before publication.
     /// </summary>
     public static Task<ConversionFileResult> ConvertFileAsync(string inputFile, string outputFile,
