@@ -417,18 +417,36 @@ public static partial class ExcelConverter
             foreach (var column in projection)
             {
                 var cell = worksheet.Cell(row, firstColumn + column.Index);
-                var formatted = cell.GetFormattedString(CultureInfo.InvariantCulture);
-                display.Add(formatted);
-                if (typed is not null)
-                    typed.Add(cell.DataType switch
+                if (column.Mapping is { HasValuePolicy: true } mapping)
+                {
+                    object? native = cell.DataType switch
                     {
                         XLDataType.Number => cell.GetDouble(),
                         XLDataType.Boolean => cell.GetBoolean(),
                         XLDataType.DateTime => cell.GetDateTime(),
-                        XLDataType.TimeSpan => cell.GetTimeSpan().ToString(),
+                        XLDataType.TimeSpan => cell.GetTimeSpan(),
                         XLDataType.Blank => null,
-                        _ => formatted
-                    });
+                        _ => cell.GetFormattedString(CultureInfo.InvariantCulture)
+                    };
+                    var transformed = mapping.Transform(native);
+                    display.Add(Convert.ToString(transformed, CultureInfo.InvariantCulture) ?? string.Empty);
+                    typed?.Add(transformed);
+                }
+                else
+                {
+                    var formatted = cell.GetFormattedString(CultureInfo.InvariantCulture);
+                    display.Add(formatted);
+                    if (typed is not null)
+                        typed.Add(cell.DataType switch
+                        {
+                            XLDataType.Number => cell.GetDouble(),
+                            XLDataType.Boolean => cell.GetBoolean(),
+                            XLDataType.DateTime => cell.GetDateTime(),
+                            XLDataType.TimeSpan => cell.GetTimeSpan().ToString(),
+                            XLDataType.Blank => null,
+                            _ => formatted
+                        });
+                }
             }
             rowExtracted?.Invoke(row);
             if (options.SkipEmptyRows && display.All(string.IsNullOrWhiteSpace))
