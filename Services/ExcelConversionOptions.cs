@@ -63,6 +63,9 @@ public sealed class ExcelConversionOptions
     /// <summary>Optional ordered column projection by normalized header or zero-based index relative to the selected range.</summary>
     public IReadOnlyList<ExcelColumnMapping>? ColumnMappings { get; init; }
 
+    /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
+    public SchemaValidationReport? ValidationReport { get; init; }
+
     /// <summary>Skip rows whose selected cells contain no values.</summary>
     public bool SkipEmptyRows { get; set; }
 

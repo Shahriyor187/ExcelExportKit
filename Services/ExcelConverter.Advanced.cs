@@ -412,6 +412,7 @@ public static partial class ExcelConverter
         for (var row = dataStart; row <= dataEnd; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            bool invalid = false;
             var display = new List<string>();
             List<object?>? typed = typedRows is null ? null : new List<object?>();
             foreach (var column in projection)
@@ -428,8 +429,13 @@ public static partial class ExcelConverter
                         XLDataType.Blank => null,
                         _ => cell.GetFormattedString(CultureInfo.InvariantCulture)
                     };
-                    mapping.Schema?.Validate(native, true, row, sourceHeaders[column.Index]);
-                    if (mapping.HasValuePolicy)
+                    if (mapping.Schema is not null && !mapping.Schema.Check(native, true, row, sourceHeaders[column.Index], options.ValidationReport))
+                    {
+                        invalid = true;
+                        display.Add(string.Empty);
+                        typed?.Add(null);
+                    }
+                    else if (mapping.HasValuePolicy)
                     {
                         var transformed = mapping.Transform(native);
                         display.Add(Convert.ToString(transformed, CultureInfo.InvariantCulture) ?? string.Empty);
@@ -459,6 +465,7 @@ public static partial class ExcelConverter
                 }
             }
             rowExtracted?.Invoke(row);
+            if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
             if (options.SkipEmptyRows && display.All(string.IsNullOrWhiteSpace))
                 continue;
             displayRows.Add(display);
