@@ -181,6 +181,9 @@ public sealed class ExcelConversionOptions
     /// <summary>Use a landscape page in Word exports.</summary>
     public bool WordLandscape { get; set; }
 
+    /// <summary>Optional professional DOCX layout. Null preserves the legacy renderer.</summary>
+    public WordReportLayoutOptions? WordReportLayout { get; init; }
+
     /// <summary>Optional header text on each Word page.</summary>
     public string? WordHeaderText { get; set; }
 

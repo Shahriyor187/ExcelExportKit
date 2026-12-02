@@ -124,6 +124,7 @@ public static partial class ExcelConverter
         ValidateInputLimits(options);
         if (format == StreamFormat.Csv) ValidateCsvDelimiter(options.CsvDelimiter);
         if (format == StreamFormat.Pdf) ValidatePdfReportLayout(options);
+        if (format == StreamFormat.Word) ValidateWordReportLayout(options);
         if (format == StreamFormat.Pdf && options.PdfIncludeEmbeddedImages && !options.PdfPreserveCellFormatting)
             throw new ArgumentException("PdfIncludeEmbeddedImages requires PdfPreserveCellFormatting.", nameof(options));
 

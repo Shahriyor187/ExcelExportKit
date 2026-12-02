@@ -255,12 +255,13 @@ public static partial class ExcelConverter
     /// <summary>Converts a workbook to DOCX with cooperative cancellation and staged destination replacement when cancellation or progress is enabled.</summary>
     public static Task ToWordAsync(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken) =>
         ConvertWithCancellationAsync(outputFile, cancellationToken,
-            path => ToWordAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null);
+            path => ToWordAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null || options?.WordReportLayout is not null);
 
     private static Task ToWordAsyncCore(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(options);
+        ValidateWordReportLayout(options);
         var sheet = ReadWorksheet(inputFile, options, cancellationToken);
         return Task.Run(() => WriteStyledWordDocument(sheet, outputFile, options, cancellationToken), cancellationToken);
     }
@@ -554,6 +555,11 @@ public static partial class ExcelConverter
     private static void WriteStyledWordDocument(SelectedWorksheet sheet, string outputPath, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (options.WordReportLayout is not null)
+        {
+            WriteProfessionalWordDocument(sheet, outputPath, options, cancellationToken);
+            return;
+        }
         if (options.WordColumnWidthTwips is <= 0)
             throw new ArgumentOutOfRangeException(nameof(options.WordColumnWidthTwips));
 
