@@ -86,6 +86,40 @@ try
     if (!original.SequenceEqual(File.ReadAllBytes(safePath)))
         throw new Exception("Safe operation replaced prior destination on failure.");
 
+    var metadata = await ExcelConverter.InspectWorkbookAsync(source);
+    if (metadata.Sheets.Count != 1 || metadata.Sheets[0].Name != "Scores")
+        throw new Exception("Workbook metadata mismatch.");
+    var inspection = await ExcelConverter.InspectWorksheetAsync(source, new WorksheetInspectionOptions
+    {
+        Reader = new StreamingWorksheetOptions { FirstRow = 2, ResolveSharedStrings = true }
+    });
+    if (inspection.RowsInspected != 2 || inspection.Columns[1].InferredKind != StreamingCellKind.Number)
+        throw new Exception("Worksheet inspection mismatch.");
+    var streaming = new StreamingTableOptions
+    {
+        PreserveJsonTypes = true, JsonNestDottedNames = true,
+        ColumnMappings = [
+            new(SourceHeader: "Student", OutputHeader: "Result.Name"),
+            new(SourceHeader: "Score", OutputHeader: "Result.Score") { Schema = new() { Minimum = 0 } }
+        ]
+    };
+    var typed = new List<(string Name, int Score)>();
+    await foreach (var record in ExcelConverter.ReadRecordsAsync(source, row =>
+    {
+        var group = row.Group("Result");
+        return (group.Get<string>("Name"), group.GetInt32("Score"));
+    }, streaming))
+        typed.Add(record);
+    if (typed.Count != 2 || typed[0] != ("Amina", 1450))
+        throw new Exception("Typed extraction mismatch.");
+    var streamed = await ExcelConverter.ConvertStreamingFileAsync(source, Path.Combine(root, "nested.json"), "json", streaming);
+    using (var result = JsonDocument.Parse(File.ReadAllText(streamed.OutputPath)))
+    {
+        if (streamed.Summary?.RowsWritten != 2 ||
+            result.RootElement[0].GetProperty("Result").GetProperty("Score").GetInt32() != 1450)
+            throw new Exception("Hierarchical streaming conversion mismatch.");
+    }
+
     Console.WriteLine("Packed ExcelExportKit consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }
