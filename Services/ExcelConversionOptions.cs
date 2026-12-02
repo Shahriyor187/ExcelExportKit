@@ -103,6 +103,9 @@ public sealed class ExcelConversionOptions
     /// <summary>Use landscape A4 orientation for PDF documents.</summary>
     public bool PdfLandscape { get; set; }
 
+    /// <summary>Optional report appearance for ordinary and formatting-aware PDF conversion; incompatible with worksheet print settings.</summary>
+    public PdfReportLayoutOptions? PdfReportLayout { get; init; }
+
     /// <summary>
     /// Opt in to worksheet print settings for formatting-aware PDF output:
     /// rectangular print areas, margins, landscape orientation, repeated title rows,

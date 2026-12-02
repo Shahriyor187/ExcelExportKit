@@ -158,13 +158,14 @@ public static partial class ExcelConverter
     /// <summary>Converts a workbook to PDF with cooperative cancellation and staged destination replacement when cancellation or progress is enabled.</summary>
     public static Task ToPDFAsync(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken) =>
         ConvertWithCancellationAsync(outputFile, cancellationToken,
-            path => ToPDFAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null);
+            path => ToPDFAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null || options?.PdfReportLayout is not null);
 
     private static Task ToPDFAsyncCore(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(options);
         ValidateRowWindow(options);
+        ValidatePdfReportLayout(options);
         if (options.PdfUseWorksheetPrintSettings)
             return WriteWorksheetPrintPdfAsync(inputFile, outputFile, options, cancellationToken);
         if (options.PdfIncludeEmbeddedImages && !options.PdfPreserveCellFormatting)
@@ -179,6 +180,7 @@ public static partial class ExcelConverter
 
     private static Task RenderSelectedPdfAsync(SelectedWorksheet sheet, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
+        ValidatePdfReportLayout(options, sheet.Headers.Count);
         var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, sheet.Rows.Count, cancellationToken);
         return Task.Run(() =>
         {
@@ -186,38 +188,56 @@ public static partial class ExcelConverter
             {
                 document.Page(page =>
                 {
-                    page.Size(options.PdfLandscape ? PageSize.Landscape(PageSize.A4) : PageSize.A4);
-                    page.Margin(1.5, Unit.Centimetre);
-                    page.DefaultTextStyle(style => style.FontSize(9));
-                    page.Header().Text(options.DocumentTitle).Bold().FontSize(14);
-                    page.Footer().AlignCenter().Text(text =>
-                    {
-                        text.Span("Page ");
-                        text.CurrentPageNumber();
-                        text.Span(" / ");
-                        text.TotalPages();
-                    });
+                    var layout = options.PdfReportLayout;
+                    var paper = layout?.Paper == PdfReportPaper.Letter ? PageSize.Letter : PageSize.A4;
+                    page.Size(options.PdfLandscape ? PageSize.Landscape(paper) : paper);
+                    page.Margin(layout?.MarginCentimetres ?? 1.5f, Unit.Centimetre);
+                    page.DefaultTextStyle(style => style.FontSize(layout?.BodyFontSize ?? 9));
+                    page.Header().Text(ReportHeading(options)).Bold().FontSize(layout?.TitleFontSize ?? 14);
+                    if (layout is null || layout.ShowPageNumbers || !string.IsNullOrEmpty(layout.FooterText))
+                        page.Footer().AlignCenter().Text(text =>
+                        {
+                            if (!string.IsNullOrEmpty(layout?.FooterText))
+                            {
+                                text.Span(layout.FooterText);
+                                if (layout.ShowPageNumbers) text.Span("  |  ");
+                            }
+                            if (layout is null || layout.ShowPageNumbers)
+                            {
+                                text.Span("Page ");
+                                text.CurrentPageNumber();
+                                text.Span(" / ");
+                                text.TotalPages();
+                            }
+                        });
                     page.Content().Table(table =>
                     {
                         table.ColumnsDefinition(columns =>
                         {
-                            foreach (var _ in sheet.Headers)
-                                columns.RelativeColumn();
+                            for (int i = 0; i < sheet.Headers.Count; i++)
+                                columns.RelativeColumn(layout?.ColumnWeights?[i] ?? 1);
                         });
                         table.HeaderRow(row =>
                         {
                             foreach (var heading in sheet.Headers)
-                                row.Cell().Background("#1a4a8a").Padding(5)
+                                row.Cell().Background(layout?.HeaderColor ?? "#1a4a8a").Padding(layout?.CellPadding ?? 5)
                                     .Text(heading).Bold().FontColor(Color.White);
                         });
+                        int rowIndex = 0;
                         foreach (var values in sheet.Rows)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
                             table.Row(row =>
                             {
                                 foreach (var value in values)
-                                    row.Cell().BorderBottom(0.5, "#dddddd").Padding(5).Text(value);
+                                {
+                                    var cell = row.Cell();
+                                    if (rowIndex % 2 == 1 && layout?.AlternateRowColor is string stripe)
+                                        cell = cell.Background(stripe);
+                                    cell.BorderBottom(0.5, "#dddddd").Padding(layout?.CellPadding ?? 5).Text(value);
+                                }
                             });
+                            rowIndex++;
                             progress?.RowWritten();
                         }
                     });
