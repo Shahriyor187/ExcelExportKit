@@ -22,6 +22,8 @@ public sealed class StreamingTableOptions
     public SchemaValidationReport? ValidationReport { get; init; }
     public bool SkipEmptyRows { get; init; }
     public bool PreserveJsonTypes { get; init; }
+    /// <summary>Interpret dotted projected column names as nested JSON objects.</summary>
+    public bool JsonNestDottedNames { get; init; }
     public char CsvDelimiter { get; init; } = ',';
     public bool CsvProtectFormulas { get; init; } = true;
     public IProgress<ExportProgress>? Progress { get; init; }
@@ -144,7 +146,11 @@ public static partial class ExcelConverter
         bool first = true;
         string[]? headers = null;
         await using var rows = ReadProjectedRowsAsync(input, options, report, capture, mappings,
-            h => headers = h, token).GetAsyncEnumerator();
+            h =>
+            {
+                if (json && options.JsonNestDottedNames) JsonHierarchy.Validate(h);
+                headers = h;
+            }, token).GetAsyncEnumerator();
         bool hasRow = await rows.MoveNextAsync().ConfigureAwait(false);
         if (json) await output.WriteAsync(new byte[] { (byte)'[' }, token).ConfigureAwait(false);
         else await WriteDelimited(headers!).ConfigureAwait(false);
@@ -157,7 +163,7 @@ public static partial class ExcelConverter
                 var record = new Dictionary<string, object?>(headers!.Length, StringComparer.Ordinal);
                 for (int i = 0; i < headers.Length; i++)
                     record.Add(headers[i], options.PreserveJsonTypes ? row[i] : StreamingDisplay(row[i]));
-                await JsonSerializer.SerializeAsync(output, record, cancellationToken: token).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(output, options.JsonNestDottedNames ? JsonHierarchy.Shape(record) : record, cancellationToken: token).ConfigureAwait(false);
                 first = false;
             }
             else await WriteDelimited(row.Values.Select(StreamingDisplay)).ConfigureAwait(false);
