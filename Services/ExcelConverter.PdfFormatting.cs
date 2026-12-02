@@ -36,7 +36,12 @@ public static partial class ExcelConverter
                     var paper = layout?.Paper == PdfReportPaper.Letter ? PageSize.Letter : PageSize.A4;
                     page.Size(options.PdfLandscape ? PageSize.Landscape(paper) : paper);
                     page.Margin(layout?.MarginCentimetres ?? 1.5f, Unit.Centimetre);
-                    page.DefaultTextStyle(style => style.FontSize(layout?.BodyFontSize ?? 9));
+                    page.DefaultTextStyle(style =>
+                    {
+                        var configured = style.FontSize(layout?.BodyFontSize ?? 9);
+                        return layout?.FontFamily is string family
+                            ? configured.FontFamily(PdfReportFonts.Resolve(family)!) : configured;
+                    });
 
                     if (!string.IsNullOrWhiteSpace(ReportHeading(options)))
                         page.Header().Text(ReportHeading(options)).Bold().FontSize(layout?.TitleFontSize ?? 14);

@@ -8,6 +8,8 @@ public sealed class PdfReportLayoutOptions
     public PdfReportPaper Paper { get; init; }
     public float MarginCentimetres { get; init; } = 1.5f;
     public float BodyFontSize { get; init; } = 9;
+    /// <summary>Built-in PDF family or a custom family registered through PdfReportFonts.</summary>
+    public string? FontFamily { get; init; }
     public float TitleFontSize { get; init; } = 14;
     public string? Subtitle { get; init; }
     public string? FooterText { get; init; }
@@ -27,6 +29,7 @@ public static partial class ExcelConverter
     internal static void ValidatePdfReportLayout(ExcelConversionOptions options, int? columns = null)
     {
         if (options.PdfReportLayout is not { } layout) return;
+        _ = PdfReportFonts.Resolve(layout.FontFamily);
         if (options.PdfUseWorksheetPrintSettings)
             throw new ArgumentException("Custom PDF report layout cannot be combined with worksheet print settings.", nameof(options));
         static bool Within(float value, float min, float max) => float.IsFinite(value) && value >= min && value <= max;

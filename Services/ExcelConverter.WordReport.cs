@@ -14,6 +14,10 @@ public sealed class WordReportLayoutOptions
     public int MarginTwips { get; init; } = 1080;
     public int HeaderFooterDistanceTwips { get; init; } = 360;
     public int BodyFontSizePoints { get; init; } = 10;
+    /// <summary>Font family requested from the document viewer; fonts are not embedded.</summary>
+    public string? FontFamily { get; init; }
+    /// <summary>Optional language tag, such as uz-Latn-UZ or ru-RU.</summary>
+    public string? Language { get; init; }
     public int TitleFontSizePoints { get; init; } = 20;
     public string? Subtitle { get; init; }
     public string HeaderColor { get; init; } = "#24466B";
@@ -40,6 +44,12 @@ public static partial class ExcelConverter
             layout.Subtitle?.Length > 512 || options.DocumentTitle?.Length > 512 ||
             options.WordHeaderText?.Length > 512 || options.WordFooterText?.Length > 512)
             throw new ArgumentException("Invalid Word report layout.", nameof(options));
+        if (layout.FontFamily is string family && (string.IsNullOrWhiteSpace(family) ||
+            family.Length > 128 || family.Any(char.IsControl)))
+            throw new ArgumentException("Invalid Word font family.", nameof(options));
+        if (layout.Language is string language && (language.Length > 64 ||
+            !System.Text.RegularExpressions.Regex.IsMatch(language, @"\A[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*\z")))
+            throw new ArgumentException("Invalid Word language tag.", nameof(options));
         if (options.WordColumnWidthTwips is not null ||
             !string.Equals(options.WordTableStyle, "TableGrid", StringComparison.Ordinal))
             throw new ArgumentException("Professional Word layout uses direct table styling and relative column widths.", nameof(options));
@@ -87,9 +97,13 @@ public static partial class ExcelConverter
         Wp.Run TextRun(string value, int size, bool bold = false, string? color = null)
         {
             var properties = new Wp.RunProperties();
+            if (layout.FontFamily is string family)
+                properties.Append(new Wp.RunFonts { Ascii = family, HighAnsi = family, EastAsia = family, ComplexScript = family });
             if (bold) properties.Append(new Wp.Bold());
             if (color is not null) properties.Append(new Wp.Color { Val = color });
             properties.Append(new Wp.FontSize { Val = Invariant(size * 2) });
+            if (layout.FontFamily is not null) properties.Append(new Wp.FontSizeComplexScript { Val = Invariant(size * 2) });
+            if (layout.Language is string language) properties.Append(new Wp.Languages { Val = language });
             var run = new Wp.Run(properties);
             // Word requires explicit line breaks; normalize CRLF without losing whitespace.
             var lines = value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
