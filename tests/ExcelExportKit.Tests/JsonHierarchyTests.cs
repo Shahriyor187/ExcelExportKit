@@ -96,5 +96,53 @@ public sealed class JsonHierarchyTests : IDisposable
         Assert.Equal(JsonValueKind.Null, customer.GetProperty("Id").ValueKind);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MalformedUnicodeAliasPreservesDestination(bool streaming)
+    {
+        var input = Input();
+        var path = Path.Combine(dir, "out.json");
+        File.WriteAllText(path, "original");
+        ExcelColumnMapping[] maps = [new(SourceHeader: "Id", OutputHeader: "Group.\uD800")];
+        if (streaming)
+            await Assert.ThrowsAsync<ArgumentException>(() => ExcelConverter.ConvertStreamingFileAsync(input, path, "json",
+                new StreamingTableOptions { JsonNestDottedNames = true, ColumnMappings = maps }));
+        else
+            await Assert.ThrowsAsync<ArgumentException>(() => ExcelConverter.ConvertFileAsync(input, path, "json",
+                new ExcelConversionOptions { JsonNestDottedNames = true, ColumnMappings = maps }));
+        Assert.Equal("original", File.ReadAllText(path));
+        Assert.Empty(Directory.GetDirectories(dir));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ValidSupplementaryUnicodeAliasRoundTrips(bool streaming)
+    {
+        var input = Input();
+        var path = Path.Combine(dir, "out.json");
+        ExcelColumnMapping[] maps = [new(SourceHeader: "Id", OutputHeader: "Group.\U0001F600")];
+        if (streaming)
+            await ExcelConverter.ConvertStreamingFileAsync(input, path, "json",
+                new StreamingTableOptions { JsonNestDottedNames = true, PreserveJsonTypes = true, ColumnMappings = maps });
+        else
+            await ExcelConverter.ConvertFileAsync(input, path, "json",
+                new ExcelConversionOptions { JsonNestDottedNames = true, PreserveJsonTypes = true, ColumnMappings = maps });
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(7, json.RootElement[0].GetProperty("Group").GetProperty("\U0001F600").GetInt32());
+    }
+
+    [Fact]
+    public async Task CaseInsensitiveHierarchyConflictFailsBeforeStreamingOutput()
+    {
+        using var output = new MemoryStream();
+        await Assert.ThrowsAsync<ArgumentException>(() => ExcelConverter.ConvertStreamingAsync(Input(), output, "json",
+            new StreamingTableOptions { JsonNestDottedNames = true,
+                ColumnMappings = [new(SourceHeader: "Id", OutputHeader: "Customer"),
+                    new(SourceHeader: "Active", OutputHeader: "customer.Active")] }));
+        Assert.Equal(0, output.Length);
+    }
+
     public void Dispose() => Directory.Delete(dir, true);
 }
