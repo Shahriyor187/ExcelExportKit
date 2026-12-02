@@ -39,6 +39,37 @@ public sealed class ExcelRecord
             d >= int.MinValue && d <= int.MaxValue) return (int)d;
         throw new InvalidDataException($"Expected an integral Int32 at row {RowNumber}, column '{headers[index]}'.");
     }
+    /// <summary>Returns the projected fields under a dot-delimited prefix, stripping that prefix.
+    /// Names are matched case-insensitively. No automatic object construction or recursive traversal.</summary>
+    public ExcelRecord Group(string prefix)
+    {
+        if (!TryGroup(prefix, out var group))
+            throw new KeyNotFoundException($"Unknown projected group '{prefix}'.");
+        return group!;
+    }
+
+    /// <summary>Returns false if no projected columns belong to the prefix. An all-null group still exists.</summary>
+    public bool TryGroup(string prefix, out ExcelRecord? group)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
+        if (prefix.Length > 1024 || prefix.Split('.').Length > 16 ||
+            prefix.Split('.').Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Group prefixes require 1..16 nonempty segments and at most 1024 characters.", nameof(prefix));
+        string marker = prefix + ".";
+        var names = new List<string>();
+        var selected = new List<object?>();
+        for (int i = 0; i < headers.Length; i++)
+        {
+            if (!headers[i].StartsWith(marker, StringComparison.OrdinalIgnoreCase)) continue;
+            string name = headers[i][marker.Length..];
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            names.Add(name);
+            selected.Add(values[i]);
+        }
+        group = names.Count == 0 ? null : new ExcelRecord(RowNumber, names.ToArray(), selected.ToArray());
+        return group is not null;
+    }
+
     private int Find(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

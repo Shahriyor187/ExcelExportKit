@@ -98,4 +98,64 @@ public sealed class TypedRecordTests
         }
         Assert.True(input.CanRead);
     }
+
+    private sealed record Address(string? City, int PostalCode);
+    private sealed record Customer(int Id, Address Address);
+
+    [Fact]
+    public async Task NestedRecordsAreConstructedFromExplicitGroups()
+    {
+        using var input = Workbook();
+        var options = new StreamingTableOptions
+        {
+            MaxRows = 1,
+            ColumnMappings = [
+                new(SourceHeader: "Id"),
+                new(SourceHeader: "Name", OutputHeader: "Address.City"),
+                new(SourceHeader: "Active", OutputHeader: "Address.PostalCode") { ValueConverter = _ => 100000 }
+            ]
+        };
+        var result = await Collect(ExcelConverter.ReadRecordsAsync(input, r =>
+        {
+            var address = r.Group("address");
+            Assert.Equal(r.RowNumber, address.RowNumber);
+            Assert.Equal("Amina", r.Get<string>("Address.City"));
+            return new Customer(r.GetInt32("Id"), new Address(address.Get<string>("City"), address.GetInt32("PostalCode")));
+        }, options));
+        Assert.Equal(new Customer(1, new Address("Amina", 100000)), Assert.Single(result));
+    }
+
+    [Fact]
+    public async Task GroupsRetainNullValuesAndUseSegmentBoundaries()
+    {
+        using var input = Workbook();
+        var rows = await Collect(ExcelConverter.ReadRecordsAsync(input, r => r,
+            new StreamingTableOptions { ColumnMappings = [
+                new(SourceHeader: "Name", OutputHeader: "Address.Location.City"),
+                new(SourceHeader: "Id", OutputHeader: "Addresses.Id"),
+                new(SourceHeader: "Active", OutputHeader: "Address.Active")
+            ] }));
+        var group = rows[1].Group("Address");
+        Assert.Equal(new[] { "Location.City", "Active" }, group.Headers);
+        Assert.Null(group.Group("location").Get<string?>("City"));
+        Assert.False(group.TryGroup("Missing", out var missing));
+        Assert.Null(missing);
+        Assert.Throws<KeyNotFoundException>(() => group.Group("Missing"));
+        Assert.Equal(2, rows[0].Group("Address").Headers.Count);
+        Assert.Equal("Amina", rows[0].Group("Address.Location").Get<string>("City"));
+        Assert.Equal("Amina", rows[0].Group("Address").Group("Location").Get<string>("City"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("A..B")]
+    [InlineData(".A")]
+    [InlineData("A.")]
+    public async Task InvalidGroupPrefixesAreRejected(string prefix)
+    {
+        using var input = Workbook();
+        var rows = await Collect(ExcelConverter.ReadRecordsAsync(input, r => r,
+            new StreamingTableOptions { MaxRows = 1 }));
+        Assert.ThrowsAny<ArgumentException>(() => rows[0].Group(prefix));
+    }
 }
