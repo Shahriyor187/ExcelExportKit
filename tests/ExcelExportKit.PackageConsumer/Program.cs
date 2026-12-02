@@ -120,6 +120,40 @@ try
             throw new Exception("Hierarchical streaming conversion mismatch.");
     }
 
+    var reportPdf = await ExcelConverter.ConvertFileAsync(source, Path.Combine(root, "professional.pdf"), "pdf",
+        new ExcelConversionOptions
+        {
+            DocumentTitle = "Results",
+            PdfReportLayout = new() { Paper = PdfReportPaper.Letter, ColumnWeights = [2, 1],
+                FontFamily = "Helvetica", FooterText = "Internal" }
+        });
+    if (!System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(reportPdf.OutputPath), 0, 5).Equals("%PDF-"))
+        throw new Exception("Professional PDF mismatch.");
+    var reportWord = await ExcelConverter.ConvertFileAsync(source, Path.Combine(root, "professional.docx"), "docx",
+        new ExcelConversionOptions
+        {
+            DocumentTitle = "Results",
+            WordReportLayout = new() { Paper = WordReportPaper.Letter, FontFamily = "DejaVu Sans",
+                Language = "en-US", ColumnWeights = [2, 1] }
+        });
+    using (var archive = System.IO.Compression.ZipFile.OpenRead(reportWord.OutputPath))
+    using (var reader = new StreamReader(archive.GetEntry("word/document.xml")!.Open()))
+    {
+        var content = reader.ReadToEnd();
+        if (!content.Contains("DejaVu Sans") || !content.Contains("Amina") || !content.Contains("tblHeader"))
+            throw new Exception("Professional DOCX mismatch.");
+    }
+    var htmlReport = new HtmlReportOptions { Title = "<Results>" };
+    foreach (bool forward in new[] { false, true })
+    {
+        string destination = Path.Combine(root, forward ? "forward.html" : "buffered.html");
+        var report = forward
+            ? await ExcelConverter.ConvertStreamingFileAsync(source, destination, "html", new() { HtmlReport = htmlReport })
+            : await ExcelConverter.ConvertFileAsync(source, destination, "html", new() { HtmlReport = htmlReport });
+        if (report.Summary?.RowsWritten != 2 || !File.ReadAllText(destination).Contains("&lt;Results&gt;"))
+            throw new Exception("HTML reporting mismatch.");
+    }
+
     Console.WriteLine("Packed ExcelExportKit consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using TerraPDF.Helpers;
 
 namespace ExportFiles.Services;
@@ -58,12 +59,53 @@ public static class PdfReportFonts
             // Only standalone TrueType sfnt files are supported. Reject collections and CFF.
             if (bytes.Length < 12 || bytes[0] != 0 || bytes[1] != 1 || bytes[2] != 0 || bytes[3] != 0)
                 throw new ArgumentException("Expected a standalone TrueType font.", nameof(font));
+            ValidateTableDirectory(bytes);
             family ??= new Family(familyName);
             FontFamily.Register(family.Name, bytes, bold, italic);
             family.Variants.Add(variant);
             if (!existing) Families.Add(family.Name, family);
             registeredBytes += bytes.Length;
         }
+    }
+
+    // Check directory geometry before invoking the renderer's font parser.
+    // This is deliberately not a full TrueType sanitizer.
+    private static void ValidateTableDirectory(ReadOnlySpan<byte> bytes)
+    {
+        int count = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(4, 2));
+        int directoryEnd = 12 + count * 16;
+        if (count is < 1 or > 256 || directoryEnd > bytes.Length)
+            throw new ArgumentException("Invalid TrueType table directory.");
+        var tags = new HashSet<uint>();
+        var ranges = new List<(long Start, long End)>();
+        for (int i = 0; i < count; i++)
+        {
+            var entry = bytes.Slice(12 + i * 16, 16);
+            uint tag = BinaryPrimitives.ReadUInt32BigEndian(entry);
+            long offset = BinaryPrimitives.ReadUInt32BigEndian(entry.Slice(8, 4));
+            long length = BinaryPrimitives.ReadUInt32BigEndian(entry.Slice(12, 4));
+            if (!tags.Add(tag) || offset < directoryEnd || offset > bytes.Length ||
+                length > bytes.Length - offset || (offset & 3) != 0)
+                throw new ArgumentException("Invalid TrueType table entry.");
+            if (length != 0) ranges.Add((offset, offset + length));
+        }
+        ranges.Sort((a, b) => a.Start.CompareTo(b.Start));
+        for (int i = 1; i < ranges.Count; i++)
+            if (ranges[i].Start < ranges[i - 1].End)
+                throw new ArgumentException("Overlapping TrueType tables.");
+        // TrueType outline and metrics tables required by this font path.
+        foreach (uint required in new uint[]
+        {
+            0x636D6170, // cmap
+            0x68656164, // head
+            0x68686561, // hhea
+            0x686D7478, // hmtx
+            0x6D617870, // maxp
+            0x6C6F6361, // loca
+            0x676C7966  // glyf
+        })
+            if (!tags.Contains(required))
+                throw new ArgumentException("Required TrueType table is missing.");
     }
 
     private static string? BuiltIn(string name) =>
