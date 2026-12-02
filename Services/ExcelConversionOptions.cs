@@ -90,6 +90,8 @@ public sealed class ExcelConversionOptions
 
     /// <summary>Interpret dotted projected column names as nested JSON objects.</summary>
     public bool JsonNestDottedNames { get; init; }
+    /// <summary>Optional standalone HTML report appearance.</summary>
+    public HtmlReportOptions? HtmlReport { get; init; }
 
     /// <summary>CSV field separator.</summary>
     public char CsvDelimiter { get; set; } = ',';

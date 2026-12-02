@@ -24,6 +24,8 @@ public sealed class StreamingTableOptions
     public bool PreserveJsonTypes { get; init; }
     /// <summary>Interpret dotted projected column names as nested JSON objects.</summary>
     public bool JsonNestDottedNames { get; init; }
+    /// <summary>Optional standalone HTML report appearance.</summary>
+    public HtmlReportOptions? HtmlReport { get; init; }
     public char CsvDelimiter { get; init; } = ',';
     public bool CsvProtectFormulas { get; init; } = true;
     public IProgress<ExportProgress>? Progress { get; init; }
@@ -32,7 +34,7 @@ public sealed class StreamingTableOptions
 
 public static partial class ExcelConverter
 {
-    /// <summary>Converts a workbook to CSV, TSV or JSON using the forward-only raw-value reader.
+    /// <summary>Converts a workbook to CSV, TSV, JSON or HTML using the forward-only raw-value reader.
     /// Both streams remain open. A failure can leave partial output.</summary>
     public static Task ConvertStreamingAsync(Stream input, Stream output, string format,
         StreamingTableOptions? options = null, CancellationToken cancellationToken = default)
@@ -52,7 +54,7 @@ public static partial class ExcelConverter
         await ConvertStreamingAsync(input, output, format, options, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Converts to a staged CSV, TSV or JSON file with an optional output byte cap.
+    /// <summary>Converts to a staged CSV, TSV, JSON or HTML file with an optional output byte cap.
     /// Successful publication returns operation-specific row statistics.</summary>
     public static Task<ConversionFileResult> ConvertStreamingFileAsync(string inputFile, string outputFile,
         string format, StreamingTableOptions? options = null, long? maxOutputBytes = null,
@@ -83,8 +85,8 @@ public static partial class ExcelConverter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(format);
         var value = format.ToLowerInvariant();
-        if (value is not ("csv" or "tsv" or "json"))
-            throw new ArgumentOutOfRangeException(nameof(format), "Streaming conversion supports CSV, TSV and JSON.");
+        if (value is not ("csv" or "tsv" or "json" or "html"))
+            throw new ArgumentOutOfRangeException(nameof(format), "Streaming conversion supports CSV, TSV, JSON and HTML.");
         return value;
     }
 
@@ -139,8 +141,12 @@ public static partial class ExcelConverter
         if (output.CanSeek && (output.Position != 0 || output.Length != 0))
             throw new ArgumentException("Seekable output must be empty and positioned at zero.", nameof(output));
         bool json = format == "json";
+        bool html = format == "html";
+        var htmlOptions = options.HtmlReport ?? new HtmlReportOptions();
+        if (html) HtmlReportWriter.Validate(htmlOptions);
+        var htmlWriter = html ? new HtmlReportWriter(output, htmlOptions, token) : null;
         char delimiter = format == "tsv" ? '\t' : options.CsvDelimiter;
-        if (!json) ValidateCsvDelimiter(delimiter);
+        if (!json && !html) ValidateCsvDelimiter(delimiter);
         var progress = ExportProgressTracker.Create(subscriber, options.ProgressIntervalRows, null, token);
         var buffer = new StringBuilder();
         bool first = true;
@@ -153,6 +159,7 @@ public static partial class ExcelConverter
             }, token).GetAsyncEnumerator();
         bool hasRow = await rows.MoveNextAsync().ConfigureAwait(false);
         if (json) await output.WriteAsync(new byte[] { (byte)'[' }, token).ConfigureAwait(false);
+        else if (html) await htmlWriter!.Start(headers!).ConfigureAwait(false);
         else await WriteDelimited(headers!).ConfigureAwait(false);
         while (hasRow)
         {
@@ -166,13 +173,15 @@ public static partial class ExcelConverter
                 await JsonSerializer.SerializeAsync(output, options.JsonNestDottedNames ? JsonHierarchy.Shape(record) : record, cancellationToken: token).ConfigureAwait(false);
                 first = false;
             }
+            else if (html) await htmlWriter!.Row(row.Values.Select(StreamingDisplay)).ConfigureAwait(false);
             else await WriteDelimited(row.Values.Select(StreamingDisplay)).ConfigureAwait(false);
             progress?.RowWritten();
             hasRow = await rows.MoveNextAsync().ConfigureAwait(false);
         }
         token.ThrowIfCancellationRequested();
         if (json) await output.WriteAsync(new byte[] { (byte)']' }, token).ConfigureAwait(false);
-        await output.FlushAsync(token).ConfigureAwait(false);
+        if (html) await htmlWriter!.Finish().ConfigureAwait(false);
+        else await output.FlushAsync(token).ConfigureAwait(false);
         progress?.Finish();
 
         async Task WriteDelimited(IEnumerable<string> values)

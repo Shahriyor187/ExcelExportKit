@@ -307,8 +307,8 @@ public static partial class ExcelConverter
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(format);
         var normalized = format.ToLowerInvariant();
-        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx"))
-            throw new ArgumentException("Format must be csv, tsv, json, pdf, or docx.", nameof(format));
+        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx" or "html"))
+            throw new ArgumentException("Format must be csv, tsv, json, html, pdf, or docx.", nameof(format));
         if (!File.Exists(inputFile))
             throw new FileNotFoundException("Workbook not found.", inputFile);
 
@@ -335,6 +335,7 @@ public static partial class ExcelConverter
                     case "csv": await ToCSVAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "tsv": await ToTSVAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "json": await ToJsonAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
+                    case "html": await ToHtmlAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "pdf": await ToPDFAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "docx": await ToWordAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                 }
@@ -357,8 +358,8 @@ public static partial class ExcelConverter
         ArgumentNullException.ThrowIfNull(inputFiles);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         var normalized = format?.ToLowerInvariant() ?? throw new ArgumentNullException(nameof(format));
-        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx"))
-            throw new ArgumentException("Format must be csv, tsv, json, pdf, or docx.", nameof(format));
+        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx" or "html"))
+            throw new ArgumentException("Format must be csv, tsv, json, html, pdf, or docx.", nameof(format));
         Directory.CreateDirectory(outputDirectory);
         var results = new List<ExcelConversionResult>();
         foreach (var file in inputFiles)
@@ -376,6 +377,7 @@ public static partial class ExcelConverter
                     case "csv": await ToCSVAsync(file, path, new ExcelConversionOptions { CsvProtectFormulas = false }, cancellationToken).ConfigureAwait(false); break;
                     case "tsv": await ToTSVAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                     case "json": await ToJsonAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
+                    case "html": await ToHtmlAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                     case "pdf": await ToPDFAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                     case "docx": await ToWordAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                 }

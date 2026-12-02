@@ -2,7 +2,7 @@ namespace ExportFiles.Services;
 
 public static partial class ExcelConverter
 {
-    private enum StreamFormat { Csv, Tsv, Json, Pdf, Word }
+    private enum StreamFormat { Csv, Tsv, Json, Pdf, Word, Html }
 
     /// <summary>Converts a workbook stream to CSV, leaving caller streams open.</summary>
     public static Task ToCSVAsync(Stream input, Stream output, ExcelConversionOptions? options = null, CancellationToken cancellationToken = default) =>
@@ -125,6 +125,7 @@ public static partial class ExcelConverter
         if (format == StreamFormat.Csv) ValidateCsvDelimiter(options.CsvDelimiter);
         if (format == StreamFormat.Pdf) ValidatePdfReportLayout(options);
         if (format == StreamFormat.Word) ValidateWordReportLayout(options);
+        if (format == StreamFormat.Html) HtmlReportWriter.Validate(options.HtmlReport ?? new());
         if (format == StreamFormat.Pdf && options.PdfIncludeEmbeddedImages && !options.PdfPreserveCellFormatting)
             throw new ArgumentException("PdfIncludeEmbeddedImages requires PdfPreserveCellFormatting.", nameof(options));
 
@@ -139,6 +140,9 @@ public static partial class ExcelConverter
                 break;
             case StreamFormat.Json:
                 await WriteSelectedJsonAsync(ReadWorksheet(workbook, options, cancellationToken), output, options, cancellationToken).ConfigureAwait(false);
+                break;
+            case StreamFormat.Html:
+                await WriteSelectedHtmlAsync(ReadWorksheet(workbook, options, cancellationToken), output, options, cancellationToken).ConfigureAwait(false);
                 break;
             case StreamFormat.Pdf:
             case StreamFormat.Word:
