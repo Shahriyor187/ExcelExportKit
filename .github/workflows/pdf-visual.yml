@@ -2,14 +2,14 @@ name: PDF visual regression
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, "feat/phase-3-data-engineering"]
     paths:
       - "Services/**"
       - "ExcelExportKit.csproj"
       - "tests/ExcelExportKit.VisualChecks/**"
       - ".github/workflows/pdf-visual.yml"
   push:
-    branches: [master]
+    branches: [master, "feat/phase-4-reporting"]
   workflow_dispatch:
 
 permissions:

@@ -430,3 +430,7 @@ The benchmark worker now includes TSV, and the Python runner parses every CSV an
 ## Advanced extraction and inspection (Phase 3 preview, unreleased)
 
 Use `InspectWorkbookAsync` for sheet metadata, `InspectWorksheetAsync` for bounded raw cell statistics, and `ReadRecordsAsync<T>` for explicit typed mapping. `ExcelRecord.Group` supports hierarchical record construction; `JsonNestDottedNames` enables nested JSON in both conversion engines. See [typed extraction](docs/PHASE_3C_TYPED_RECORDS.md), [groups](docs/PHASE_3D_NESTED_RECORDS.md), [JSON shaping](docs/PHASE_3E_JSON_SHAPING.md), [inspection](docs/PHASE_3F_INSPECTION.md), and [integration](docs/PHASE_3G_INTEGRATION.md). These APIs remain unreleased.
+
+## Professional reporting (Phase 4 preview, unreleased)
+
+Use `PdfReportLayout` and `WordReportLayout` for configurable report page geometry, headings, table appearance and footers. Register trusted TrueType fonts at startup with `PdfReportFonts.Register`; DOCX font names are viewer metadata, not embedded assets. Standalone HTML reporting works in buffered and raw streaming conversion. See [PDF](docs/PHASE_4C_PDF_LAYOUT.md), [DOCX](docs/PHASE_4D_WORD_LAYOUT.md), [fonts](docs/PHASE_4E_REPORT_FONTS.md), [HTML](docs/PHASE_4F_HTML.md), [rendering](docs/PHASE_4G_RENDERING.md), and [acceptance](docs/PHASE_4H_ACCEPTANCE.md).

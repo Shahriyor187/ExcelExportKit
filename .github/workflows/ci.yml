@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master, "chore/**", "feat/phase-2-streaming", "feat/phase-3-data-engineering"]
+    branches: [master, "chore/**", "feat/phase-2-streaming", "feat/phase-3-data-engineering", "feat/phase-4-reporting"]
   pull_request:
-    branches: [master, "feat/phase-1-safe-file-output", "feat/phase-2-streaming"]
+    branches: [master, "feat/phase-1-safe-file-output", "feat/phase-2-streaming", "feat/phase-3-data-engineering"]
 
 permissions:
   contents: read
@@ -34,6 +34,13 @@ jobs:
           dotnet list ExcelExportKit.csproj package --include-transitive \
             --format json --output-version 1 --no-restore > nuget-inventory.json
           python3 .github/scripts/check-nuget-audit.py nuget-audit.json nuget-inventory.json
+
+      - name: Install test-only Unicode font fixture
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-dejavu-core
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          echo "EXCELEXPORTKIT_TEST_FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" >> "$GITHUB_ENV"
 
       - name: Test on .NET 8 and .NET 10
         run: dotnet test tests/ExcelExportKit.Tests/ExcelExportKit.Tests.csproj --configuration Release --no-restore

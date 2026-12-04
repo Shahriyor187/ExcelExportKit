@@ -24,6 +24,7 @@ public static partial class ExcelConverter
 
     private static Task RenderFormattingAwarePdfAsync(PdfFormattingSnapshot snapshot, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
+        ValidatePdfReportLayout(options);
         var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, snapshot.Rows.Count, cancellationToken);
         return Task.Run(() =>
         {
@@ -31,20 +32,36 @@ public static partial class ExcelConverter
             {
                 document.Page(page =>
                 {
-                    page.Size(options.PdfLandscape ? PageSize.Landscape(PageSize.A4) : PageSize.A4);
-                    page.Margin(1.5, Unit.Centimetre);
-                    page.DefaultTextStyle(style => style.FontSize(9));
-
-                    if (!string.IsNullOrWhiteSpace(options.DocumentTitle))
-                        page.Header().Text(options.DocumentTitle).Bold().FontSize(14);
-
-                    page.Footer().AlignCenter().Text(text =>
+                    var layout = options.PdfReportLayout;
+                    var paper = layout?.Paper == PdfReportPaper.Letter ? PageSize.Letter : PageSize.A4;
+                    page.Size(options.PdfLandscape ? PageSize.Landscape(paper) : paper);
+                    page.Margin(layout?.MarginCentimetres ?? 1.5f, Unit.Centimetre);
+                    page.DefaultTextStyle(style =>
                     {
-                        text.Span("Page ");
-                        text.CurrentPageNumber();
-                        text.Span(" / ");
-                        text.TotalPages();
+                        var configured = style.FontSize(layout?.BodyFontSize ?? 9);
+                        return layout?.FontFamily is string family
+                            ? configured.FontFamily(PdfReportFonts.Resolve(family)!) : configured;
                     });
+
+                    if (!string.IsNullOrWhiteSpace(ReportHeading(options)))
+                        page.Header().Text(ReportHeading(options)).Bold().FontSize(layout?.TitleFontSize ?? 14);
+
+                    if (layout is null || layout.ShowPageNumbers || !string.IsNullOrEmpty(layout.FooterText))
+                        page.Footer().AlignCenter().Text(text =>
+                        {
+                            if (!string.IsNullOrEmpty(layout?.FooterText))
+                            {
+                                text.Span(layout.FooterText);
+                                if (layout.ShowPageNumbers) text.Span("  |  ");
+                            }
+                            if (layout is null || layout.ShowPageNumbers)
+                            {
+                                text.Span("Page ");
+                                text.CurrentPageNumber();
+                                text.Span(" / ");
+                                text.TotalPages();
+                            }
+                        });
 
                     page.Content().Table(table =>
                     {

@@ -1,0 +1,7 @@
+# Phase 4E — report fonts and Unicode (unreleased)
+
+PDF: register a trusted standalone TrueType font once at startup via PdfReportFonts.Register(name, stream). Register regular before bold/italic variants. Set PdfReportLayout.FontFamily to that name or Helvetica, Times or Courier. Registrations are process-wide, immutable per variant, case-insensitive through the wrapper, bounded to 16 families, 16 MiB per file and 64 MiB total registered input bytes. Font streams remain caller-owned. No font paths are taken from worksheets. The renderer's own internal caches are not bounded by these input limits. Register trusted, appropriately licensed font assets only; the wrapper is not a font sanitizer. Missing glyphs and script shaping depend on font and renderer. Custom report layout is not compatible with worksheet print mode. Missing variants use the renderer's fallback behavior.
+
+DOCX: WordReportLayout.FontFamily requests the family across script categories; Language sets language metadata. No font embedding or system font installation is performed; the viewer may substitute fonts. These settings do not implement bidirectional shaping or guarantee every Unicode script renders correctly.
+
+CI installs a test-only DejaVu font and checks PDF embedding markers in both engines; Open XML checks validate DOCX metadata and Unicode text. Local tests without the optional font fixture do not run the embedded-font scenario. Independent visual/text-extraction verification remains for Phase 4G. No new runtime dependencies or bundled fonts.

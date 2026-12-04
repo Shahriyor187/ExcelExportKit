@@ -90,6 +90,8 @@ public sealed class ExcelConversionOptions
 
     /// <summary>Interpret dotted projected column names as nested JSON objects.</summary>
     public bool JsonNestDottedNames { get; init; }
+    /// <summary>Optional standalone HTML report appearance.</summary>
+    public HtmlReportOptions? HtmlReport { get; init; }
 
     /// <summary>CSV field separator.</summary>
     public char CsvDelimiter { get; set; } = ',';
@@ -102,6 +104,9 @@ public sealed class ExcelConversionOptions
 
     /// <summary>Use landscape A4 orientation for PDF documents.</summary>
     public bool PdfLandscape { get; set; }
+
+    /// <summary>Optional report appearance for ordinary and formatting-aware PDF conversion; incompatible with worksheet print settings.</summary>
+    public PdfReportLayoutOptions? PdfReportLayout { get; init; }
 
     /// <summary>
     /// Opt in to worksheet print settings for formatting-aware PDF output:
@@ -177,6 +182,9 @@ public sealed class ExcelConversionOptions
 
     /// <summary>Use a landscape page in Word exports.</summary>
     public bool WordLandscape { get; set; }
+
+    /// <summary>Optional professional DOCX layout. Null preserves the legacy renderer.</summary>
+    public WordReportLayoutOptions? WordReportLayout { get; init; }
 
     /// <summary>Optional header text on each Word page.</summary>
     public string? WordHeaderText { get; set; }

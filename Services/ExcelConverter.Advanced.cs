@@ -158,13 +158,14 @@ public static partial class ExcelConverter
     /// <summary>Converts a workbook to PDF with cooperative cancellation and staged destination replacement when cancellation or progress is enabled.</summary>
     public static Task ToPDFAsync(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken) =>
         ConvertWithCancellationAsync(outputFile, cancellationToken,
-            path => ToPDFAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null);
+            path => ToPDFAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null || options?.PdfReportLayout is not null);
 
     private static Task ToPDFAsyncCore(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(options);
         ValidateRowWindow(options);
+        ValidatePdfReportLayout(options);
         if (options.PdfUseWorksheetPrintSettings)
             return WriteWorksheetPrintPdfAsync(inputFile, outputFile, options, cancellationToken);
         if (options.PdfIncludeEmbeddedImages && !options.PdfPreserveCellFormatting)
@@ -179,6 +180,7 @@ public static partial class ExcelConverter
 
     private static Task RenderSelectedPdfAsync(SelectedWorksheet sheet, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
+        ValidatePdfReportLayout(options, sheet.Headers.Count);
         var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, sheet.Rows.Count, cancellationToken);
         return Task.Run(() =>
         {
@@ -186,38 +188,61 @@ public static partial class ExcelConverter
             {
                 document.Page(page =>
                 {
-                    page.Size(options.PdfLandscape ? PageSize.Landscape(PageSize.A4) : PageSize.A4);
-                    page.Margin(1.5, Unit.Centimetre);
-                    page.DefaultTextStyle(style => style.FontSize(9));
-                    page.Header().Text(options.DocumentTitle).Bold().FontSize(14);
-                    page.Footer().AlignCenter().Text(text =>
+                    var layout = options.PdfReportLayout;
+                    var paper = layout?.Paper == PdfReportPaper.Letter ? PageSize.Letter : PageSize.A4;
+                    page.Size(options.PdfLandscape ? PageSize.Landscape(paper) : paper);
+                    page.Margin(layout?.MarginCentimetres ?? 1.5f, Unit.Centimetre);
+                    page.DefaultTextStyle(style =>
                     {
-                        text.Span("Page ");
-                        text.CurrentPageNumber();
-                        text.Span(" / ");
-                        text.TotalPages();
+                        var configured = style.FontSize(layout?.BodyFontSize ?? 9);
+                        return layout?.FontFamily is string family
+                            ? configured.FontFamily(PdfReportFonts.Resolve(family)!) : configured;
                     });
+                    page.Header().Text(ReportHeading(options)).Bold().FontSize(layout?.TitleFontSize ?? 14);
+                    if (layout is null || layout.ShowPageNumbers || !string.IsNullOrEmpty(layout.FooterText))
+                        page.Footer().AlignCenter().Text(text =>
+                        {
+                            if (!string.IsNullOrEmpty(layout?.FooterText))
+                            {
+                                text.Span(layout.FooterText);
+                                if (layout.ShowPageNumbers) text.Span("  |  ");
+                            }
+                            if (layout is null || layout.ShowPageNumbers)
+                            {
+                                text.Span("Page ");
+                                text.CurrentPageNumber();
+                                text.Span(" / ");
+                                text.TotalPages();
+                            }
+                        });
                     page.Content().Table(table =>
                     {
                         table.ColumnsDefinition(columns =>
                         {
-                            foreach (var _ in sheet.Headers)
-                                columns.RelativeColumn();
+                            for (int i = 0; i < sheet.Headers.Count; i++)
+                                columns.RelativeColumn(layout?.ColumnWeights?[i] ?? 1);
                         });
                         table.HeaderRow(row =>
                         {
                             foreach (var heading in sheet.Headers)
-                                row.Cell().Background("#1a4a8a").Padding(5)
+                                row.Cell().Background(layout?.HeaderColor ?? "#1a4a8a").Padding(layout?.CellPadding ?? 5)
                                     .Text(heading).Bold().FontColor(Color.White);
                         });
+                        int rowIndex = 0;
                         foreach (var values in sheet.Rows)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
                             table.Row(row =>
                             {
                                 foreach (var value in values)
-                                    row.Cell().BorderBottom(0.5, "#dddddd").Padding(5).Text(value);
+                                {
+                                    var cell = row.Cell();
+                                    if (rowIndex % 2 == 1 && layout?.AlternateRowColor is string stripe)
+                                        cell = cell.Background(stripe);
+                                    cell.BorderBottom(0.5, "#dddddd").Padding(layout?.CellPadding ?? 5).Text(value);
+                                }
                             });
+                            rowIndex++;
                             progress?.RowWritten();
                         }
                     });
@@ -235,12 +260,13 @@ public static partial class ExcelConverter
     /// <summary>Converts a workbook to DOCX with cooperative cancellation and staged destination replacement when cancellation or progress is enabled.</summary>
     public static Task ToWordAsync(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken) =>
         ConvertWithCancellationAsync(outputFile, cancellationToken,
-            path => ToWordAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null);
+            path => ToWordAsyncCore(inputFile, path, options, cancellationToken), options?.Progress is not null || options?.WordReportLayout is not null);
 
     private static Task ToWordAsyncCore(string inputFile, string outputFile, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(options);
+        ValidateWordReportLayout(options);
         var sheet = ReadWorksheet(inputFile, options, cancellationToken);
         return Task.Run(() => WriteStyledWordDocument(sheet, outputFile, options, cancellationToken), cancellationToken);
     }
@@ -281,8 +307,8 @@ public static partial class ExcelConverter
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(format);
         var normalized = format.ToLowerInvariant();
-        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx"))
-            throw new ArgumentException("Format must be csv, tsv, json, pdf, or docx.", nameof(format));
+        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx" or "html"))
+            throw new ArgumentException("Format must be csv, tsv, json, html, pdf, or docx.", nameof(format));
         if (!File.Exists(inputFile))
             throw new FileNotFoundException("Workbook not found.", inputFile);
 
@@ -309,6 +335,7 @@ public static partial class ExcelConverter
                     case "csv": await ToCSVAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "tsv": await ToTSVAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "json": await ToJsonAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
+                    case "html": await ToHtmlAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "pdf": await ToPDFAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                     case "docx": await ToWordAsync(inputFile, destination, options, cancellationToken).ConfigureAwait(false); break;
                 }
@@ -331,8 +358,8 @@ public static partial class ExcelConverter
         ArgumentNullException.ThrowIfNull(inputFiles);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         var normalized = format?.ToLowerInvariant() ?? throw new ArgumentNullException(nameof(format));
-        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx"))
-            throw new ArgumentException("Format must be csv, tsv, json, pdf, or docx.", nameof(format));
+        if (normalized is not ("csv" or "tsv" or "json" or "pdf" or "docx" or "html"))
+            throw new ArgumentException("Format must be csv, tsv, json, html, pdf, or docx.", nameof(format));
         Directory.CreateDirectory(outputDirectory);
         var results = new List<ExcelConversionResult>();
         foreach (var file in inputFiles)
@@ -350,6 +377,7 @@ public static partial class ExcelConverter
                     case "csv": await ToCSVAsync(file, path, new ExcelConversionOptions { CsvProtectFormulas = false }, cancellationToken).ConfigureAwait(false); break;
                     case "tsv": await ToTSVAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                     case "json": await ToJsonAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
+                    case "html": await ToHtmlAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                     case "pdf": await ToPDFAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                     case "docx": await ToWordAsync(file, path, new ExcelConversionOptions(), cancellationToken).ConfigureAwait(false); break;
                 }
@@ -534,6 +562,11 @@ public static partial class ExcelConverter
     private static void WriteStyledWordDocument(SelectedWorksheet sheet, string outputPath, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (options.WordReportLayout is not null)
+        {
+            WriteProfessionalWordDocument(sheet, outputPath, options, cancellationToken);
+            return;
+        }
         if (options.WordColumnWidthTwips is <= 0)
             throw new ArgumentOutOfRangeException(nameof(options.WordColumnWidthTwips));
 
