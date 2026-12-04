@@ -88,6 +88,9 @@ public sealed class ExcelConversionOptions
     /// <summary>Emit JSON numbers and booleans using their native types when possible.</summary>
     public bool PreserveJsonTypes { get; set; }
 
+    /// <summary>Interpret dotted projected column names as nested JSON objects.</summary>
+    public bool JsonNestDottedNames { get; init; }
+
     /// <summary>CSV field separator.</summary>
     public char CsvDelimiter { get; set; } = ',';
 

@@ -1,0 +1,3 @@
+# Phase 3G — installed-package integration
+
+The existing local NuGet consumer now combines workbook metadata, bounded raw worksheet profiling, typed record extraction with nested groups, source schema validation, and hierarchical streaming JSON conversion on the same fixture. CI runs the installed package on .NET 8 and .NET 10, preserving the existing legacy and Phase 1 tests and API compatibility gate. No project version or dependency changes. The package consumer verifies actual values and row counts; the inspection sample excludes the header. This is not an exhaustive cross-package interoperability matrix. CI pending.

@@ -426,3 +426,7 @@ The benchmark worker now includes TSV, and the Python runner parses every CSV an
 ## Forward-only XLSX extraction and conversion (Phase 2 preview, unreleased)
 
 `ReadRowsStreamingAsync` enumerates sparse physical rows. `ConvertStreamingAsync` and `ConvertStreamingFileAsync` convert raw worksheet values to CSV, TSV and JSON with bounded shared-string resolution, schema policies and safe-file summaries. See [reader](docs/PHASE_2C_STREAMING_READER.md), [shared strings](docs/PHASE_2D_SHARED_STRINGS.md), [conversion](docs/PHASE_2E_STREAMING_CONVERSION.md) and [benchmarks](docs/PHASE_2G_BENCHMARKS.md). These are not published v2.1.0 APIs. Use the existing engine for Excel display formatting and PDF/DOCX.
+
+## Advanced extraction and inspection (Phase 3 preview, unreleased)
+
+Use `InspectWorkbookAsync` for sheet metadata, `InspectWorksheetAsync` for bounded raw cell statistics, and `ReadRecordsAsync<T>` for explicit typed mapping. `ExcelRecord.Group` supports hierarchical record construction; `JsonNestDottedNames` enables nested JSON in both conversion engines. See [typed extraction](docs/PHASE_3C_TYPED_RECORDS.md), [groups](docs/PHASE_3D_NESTED_RECORDS.md), [JSON shaping](docs/PHASE_3E_JSON_SHAPING.md), [inspection](docs/PHASE_3F_INSPECTION.md), and [integration](docs/PHASE_3G_INTEGRATION.md). These APIs remain unreleased.

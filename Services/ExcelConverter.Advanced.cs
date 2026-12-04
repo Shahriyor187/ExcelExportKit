@@ -94,6 +94,7 @@ public static partial class ExcelConverter
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(options);
         var sheet = ReadWorksheet(inputFile, options, cancellationToken);
+        if (options.JsonNestDottedNames) JsonHierarchy.Validate(sheet.Headers);
         await using var stream = new FileStream(
             outputFile, FileMode.Create, FileAccess.Write, FileShare.None,
             bufferSize: 64 * 1024, useAsync: true);
@@ -103,6 +104,7 @@ public static partial class ExcelConverter
     private static async Task WriteSelectedJsonAsync(SelectedWorksheet sheet, Stream stream, ExcelConversionOptions options, CancellationToken cancellationToken)
     {
         var progress = ExportProgressTracker.Create(options.Progress, options.ProgressIntervalRows, sheet.Rows.Count, cancellationToken);
+        if (options.JsonNestDottedNames) JsonHierarchy.Validate(sheet.Headers);
         // Stream JSON records directly to the destination.
         using var jsonWriter = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
         jsonWriter.WriteStartArray();
@@ -111,13 +113,18 @@ public static partial class ExcelConverter
             foreach (var row in sheet.TypedRows)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                jsonWriter.WriteStartObject();
-                for (var i = 0; i < sheet.Headers.Count; i++)
+                if (options.JsonNestDottedNames)
+                    JsonSerializer.Serialize(jsonWriter, JsonHierarchy.Shape(sheet.Headers.Select((name, i) => new KeyValuePair<string, object?>(name, row[i]))), JsonOptions);
+                else
                 {
-                    jsonWriter.WritePropertyName(sheet.Headers[i]);
-                    JsonSerializer.Serialize(jsonWriter, row[i], JsonOptions);
+                    jsonWriter.WriteStartObject();
+                    for (var i = 0; i < sheet.Headers.Count; i++)
+                    {
+                        jsonWriter.WritePropertyName(sheet.Headers[i]);
+                        JsonSerializer.Serialize(jsonWriter, row[i], JsonOptions);
+                    }
+                    jsonWriter.WriteEndObject();
                 }
-                jsonWriter.WriteEndObject();
                 progress?.RowWritten();
             }
         }
@@ -126,10 +133,15 @@ public static partial class ExcelConverter
             foreach (var row in sheet.Rows)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                jsonWriter.WriteStartObject();
-                for (var i = 0; i < sheet.Headers.Count; i++)
-                    jsonWriter.WriteString(sheet.Headers[i], row[i]);
-                jsonWriter.WriteEndObject();
+                if (options.JsonNestDottedNames)
+                    JsonSerializer.Serialize(jsonWriter, JsonHierarchy.Shape(sheet.Headers.Select((name, i) => new KeyValuePair<string, string>(name, row[i]))), JsonOptions);
+                else
+                {
+                    jsonWriter.WriteStartObject();
+                    for (var i = 0; i < sheet.Headers.Count; i++)
+                        jsonWriter.WriteString(sheet.Headers[i], row[i]);
+                    jsonWriter.WriteEndObject();
+                }
                 progress?.RowWritten();
             }
         }
