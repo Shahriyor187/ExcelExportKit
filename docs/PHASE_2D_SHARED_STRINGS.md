@@ -1,0 +1,9 @@
+# Phase 2D — bounded shared string resolution (unreleased)
+
+Set ResolveSharedStrings = true on StreamingWorksheetOptions to emit resolved shared strings as Text instead of SharedStringIndex. The default raw mode is unchanged. The shared-string part is streamed item by item with OpenXmlReader, without accessing its DOM. A private temporary directory holds a fixed-width 12-byte-per-entry index (64-bit offset, 32-bit UTF-8 byte length) and concatenated UTF-8 text. Lookup seeks directly to the index record, then reads only the referenced text. No full table, in-memory offset array or unbounded cache. Rich runs are concatenated in order; phonetic annotations excluded. Empty and Unicode strings supported. Missing table or out-of-range references fail when encountered.
+
+Defaults: up to 2,000,000 entries, 256 MiB combined logical store bytes, 32,767 UTF-16 code units per item. Disk budget is checked before writing; length is checked after materializing one item. Limits are independent of workbook ZIP preflight. Store build happens before emitting rows, including when the selected range needs no strings; raw mode does not build it. Cancellation is cooperative. Files use exclusive handles and DeleteOnClose; on Unix use private directory and file permissions. Cleanup on normal completion, early disposal, cancellation and failure is best effort for directories. TemporaryDirectory must be application-controlled. No fixed process-memory guarantee: one XML item and one row are materialized, ZIP/package metadata and caller-retained rows also consume memory. No hard quota for total filesystem allocation or all other temporary files. No style/date interpretation or formula evaluation.
+
+Example: await foreach (var row in ExcelConverter.ReadRowsStreamingAsync("input.xlsx", new StreamingWorksheetOptions { ResolveSharedStrings = true })) { /* process row */ }
+
+No new dependencies. Pending CI and measured benchmarks.
