@@ -1,6 +1,6 @@
-# ExcelExportKit 2.2.0 — proposed release notes (unreleased)
+# ExcelExportKit 2.2.0 — release candidate notes
 
-Proposed additive minor release, subject to compatibility review and explicit approval. The source version remains 2.1.0; never publish the candidate under the already published version.
+Version 2.2.0 is staged for exact-package validation. Publication requires separate approval; the existing 2.1.0 package is unchanged.
 
 ## What's new
 
@@ -19,4 +19,4 @@ Existing APIs remain available; compatibility is checked against published 2.1.0
 
 [Stress](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321590), [core and installed examples](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321707), [cross-package integration](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321518), and [release comparison](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47296395954). Three million stress records and six million release-comparison records were processed in the scoped workloads. No 25% review flag in the cited comparison. These are historical results, not evidence of the future versioned commit.
 
-See [final acceptance checklist](PHASE_6H_RELEASE_READINESS.md). No release date, tag or publication is authorized.
+See [final acceptance checklist](PHASE_6H_RELEASE_READINESS.md). These notes do not authorize publication or creation of a release tag.

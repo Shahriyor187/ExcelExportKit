@@ -4,18 +4,18 @@
 [![Build](https://github.com/Shahriyor187/ExcelExportKit/actions/workflows/ci.yml/badge.svg)](https://github.com/Shahriyor187/ExcelExportKit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE.txt)
 
-Convert Excel worksheets (`.xlsx`) to CSV, TSV, JSON, PDF and Word (DOCX), with worksheet selection, optional PDF formatting and batch conversion. Version 2.1.0 includes dedicated TSV conversion, row windows, stream input/output and progress reporting.
+Convert Excel worksheets (`.xlsx`) to CSV, TSV, JSON, PDF and Word (DOCX), with worksheet selection, optional PDF formatting and batch conversion. Version 2.1.0 introduced dedicated TSV conversion, row windows, stream input/output and progress reporting.
 
 
-> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/ExcelExportKit/2.1.0). The released features below are available in v2.1.0; all sections marked preview are unreleased. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/ExcelExportKit/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production.
+> **Version guide:** This source and package documentation describe v2.2.0. The earlier [v2.1.0 package](https://www.nuget.org/packages/ExcelExportKit/2.1.0) does not contain the v2.2.0 APIs. Check [NuGet](https://www.nuget.org/packages/ExcelExportKit) for published versions; source availability alone does not imply publication. See [v2.2.0 release notes](docs/RELEASE_2_2_DRAFT.md) and [v2.1.0 release notes](docs/RELEASE_V2_1_NOTES.md). Targets .NET 8 and .NET 10; prefer a supported runtime.
 
-## Development candidate guide (unreleased)
+## v2.2.0 feature guide
 
-See the [development guide](docs/DEVELOPMENT_GUIDE.md) for API selection, migration, security boundaries and an executable example. New typed extraction, generated binders, custom format providers, parallel processing and telemetry are development-candidate features, not part of the currently published v2.1.0.
+See the [development guide](docs/DEVELOPMENT_GUIDE.md) for API selection, migration, security boundaries and an executable example. New typed extraction, generated binders, custom format providers, parallel processing and telemetry are v2.2.0 features, not part of v2.1.0.
 
-## Phase 1 production conversion pipeline (unreleased preview)
+## Phase 1 production conversion pipeline (v2.2.0)
 
-These APIs are in the development candidate and **are not yet available in the published v2.1.0 package**.
+These APIs require v2.2.0 or later; they are not available in v2.1.0.
 
 ```csharp
 using ExportFiles.Services;
@@ -427,23 +427,23 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE.txt).
 
 The benchmark worker now includes TSV, and the Python runner parses every CSV and TSV record to check ordering and representative escaped fields. Run `dotnet run -c Release --project tests/ExcelExportKit.Benchmarks -- --progress` to compare CSV progress enabled and disabled. See [v2.1.0 release notes](https://github.com/Shahriyor187/ExcelExportKit/blob/master/docs/RELEASE_V2_1_NOTES.md).
 
-## Forward-only XLSX extraction and conversion (Phase 2 preview, unreleased)
+## Forward-only XLSX extraction and conversion (v2.2.0, phase 2)
 
 `ReadRowsStreamingAsync` enumerates sparse physical rows. `ConvertStreamingAsync` and `ConvertStreamingFileAsync` convert raw worksheet values to CSV, TSV and JSON with bounded shared-string resolution, schema policies and safe-file summaries. See [reader](docs/PHASE_2C_STREAMING_READER.md), [shared strings](docs/PHASE_2D_SHARED_STRINGS.md), [conversion](docs/PHASE_2E_STREAMING_CONVERSION.md) and [benchmarks](docs/PHASE_2G_BENCHMARKS.md). These are not published v2.1.0 APIs. Use the existing engine for Excel display formatting and PDF/DOCX.
 
-## Advanced extraction and inspection (Phase 3 preview, unreleased)
+## Advanced extraction and inspection (v2.2.0, phase 3)
 
-Use `InspectWorkbookAsync` for sheet metadata, `InspectWorksheetAsync` for bounded raw cell statistics, and `ReadRecordsAsync<T>` for explicit typed mapping. `ExcelRecord.Group` supports hierarchical record construction; `JsonNestDottedNames` enables nested JSON in both conversion engines. See [typed extraction](docs/PHASE_3C_TYPED_RECORDS.md), [groups](docs/PHASE_3D_NESTED_RECORDS.md), [JSON shaping](docs/PHASE_3E_JSON_SHAPING.md), [inspection](docs/PHASE_3F_INSPECTION.md), and [integration](docs/PHASE_3G_INTEGRATION.md). These APIs remain unreleased.
+Use `InspectWorkbookAsync` for sheet metadata, `InspectWorksheetAsync` for bounded raw cell statistics, and `ReadRecordsAsync<T>` for explicit typed mapping. `ExcelRecord.Group` supports hierarchical record construction; `JsonNestDottedNames` enables nested JSON in both conversion engines. See [typed extraction](docs/PHASE_3C_TYPED_RECORDS.md), [groups](docs/PHASE_3D_NESTED_RECORDS.md), [JSON shaping](docs/PHASE_3E_JSON_SHAPING.md), [inspection](docs/PHASE_3F_INSPECTION.md), and [integration](docs/PHASE_3G_INTEGRATION.md). These APIs require v2.2.0 or later.
 
-## Professional reporting (Phase 4 preview, unreleased)
+## Professional reporting (v2.2.0, phase 4)
 
 Use `PdfReportLayout` and `WordReportLayout` for configurable report page geometry, headings, table appearance and footers. Register trusted TrueType fonts at startup with `PdfReportFonts.Register`; DOCX font names are viewer metadata, not embedded assets. Standalone HTML reporting works in buffered and raw streaming conversion. See [PDF](docs/PHASE_4C_PDF_LAYOUT.md), [DOCX](docs/PHASE_4D_WORD_LAYOUT.md), [fonts](docs/PHASE_4E_REPORT_FONTS.md), [HTML](docs/PHASE_4F_HTML.md), [rendering](docs/PHASE_4G_RENDERING.md), and [acceptance](docs/PHASE_4H_ACCEPTANCE.md).
 
-## Extensibility (Phase 5 preview, unreleased)
+## Extensibility (v2.2.0, phase 5)
 
 Use `ReadBoundRecordsAsync<T>` to resolve projected column ordinals once. Annotate a partial model with `GenerateExcelRecordMap`, `ExcelRecordConstructor` and `ExcelMapColumn` for a compile-time binder. The candidate NuGet package bundles the analyzer without a separate runtime dependency. `ExcelFormatRegistry` supports trusted custom conversion providers and projected writers. `ReadParallelRecordsAsync` and `ExcelParallel.SelectAsync` provide bounded ordered processing. `ConversionTelemetry` exposes opt-in activity and meter instrumentation for staged file operations. See [the development guide](docs/DEVELOPMENT_GUIDE.md), [generated mapping](docs/PHASE_5B_GENERATED_MAPPING.md), [projected providers](docs/PHASE_5E_PROJECTED_PROVIDERS.md), [telemetry](docs/PHASE_5F_TELEMETRY.md) and [parallel processing](docs/PHASE_5G_PARALLEL.md).
 
-## Acceptance evidence (Phase 6 preview, unreleased)
+## Acceptance evidence (v2.2.0, phase 6)
 
 See [stress](docs/PHASE_6A_STRESS.md), [fuzz](docs/PHASE_6B_FUZZ.md), [security](docs/PHASE_6C_SECURITY.md), [cross-package integration](docs/PHASE_6D_INTEGRATION.md), [installed analyzers](docs/PHASE_6E_ANALYZER.md) and [release comparison](docs/PHASE_6F_REGRESSION.md). These are scoped synthetic acceptance workloads, not certification or a universal performance guarantee.
 
