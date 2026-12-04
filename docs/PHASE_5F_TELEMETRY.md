@@ -5,3 +5,5 @@ Subscribe to ActivitySource and Meter named ExcelExportKit. No telemetry SDK, ex
 Observer exceptions are guarded at initialization, trace start, recording and disposal. In-process listeners remain trusted; they may consume time or alter ambient state, and lost observations are possible. Telemetry is not a durable audit log. No new dependencies or release. CI pending.
 
 Layout-preserving conversions may have unknown row counts; those measurements are omitted. Both buffered and forward-only staged conversions use the same instrumentation boundary.
+
+Initial CI: .NET 10 passed; .NET 8 received no operation measurements in the listener test. Trace and meter initialization are now independent, with explicit initialization timing. The listener test checks instrument discovery, healthy measurement delivery, then throwing-observer publication in the same subscription. Retry required; root cause not established.

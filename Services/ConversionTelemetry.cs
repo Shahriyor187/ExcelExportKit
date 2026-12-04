@@ -10,9 +10,15 @@ public static class ConversionTelemetry
     public const string MeterName = "ExcelExportKit";
 
     // Keep observer-triggering initialization inside guarded calls.
+    private static class Traces
+    {
+        static Traces() { }
+        internal static readonly ActivitySource Source = new(ActivitySourceName);
+    }
+
     private static class Instruments
     {
-        internal static readonly ActivitySource Source = new(ActivitySourceName);
+        static Instruments() { }
         internal static readonly Meter Meter = new(MeterName);
         internal static readonly Counter<long> Operations = Meter.CreateCounter<long>("excelexportkit.file.operations", "{operation}");
         internal static readonly Histogram<double> Duration = Meter.CreateHistogram<double>("excelexportkit.file.duration", "s");
@@ -24,7 +30,7 @@ public static class ConversionTelemetry
     internal static Activity? Start()
     {
         var previous = Activity.Current;
-        try { return Instruments.Source.StartActivity("excelexportkit.file", ActivityKind.Internal); }
+        try { return Traces.Source.StartActivity("excelexportkit.file", ActivityKind.Internal); }
         catch (Exception) { try { Activity.Current = previous; } catch (Exception) { } return null; }
     }
 

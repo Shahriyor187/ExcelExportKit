@@ -29,10 +29,16 @@ public sealed class TelemetryTests : IDisposable
     {
         var measurements = new List<(string Name, double Value, KeyValuePair<string, object?>[] Tags)>();
         var activities = new List<Activity>();
+        var discovered = new HashSet<string>();
+        bool throwOnMeasurement = false;
         using var meter = new MeterListener();
         meter.InstrumentPublished = (instrument, listener) =>
-        { if (instrument.Meter.Name == ConversionTelemetry.MeterName) listener.EnableMeasurementEvents(instrument); };
-        meter.SetMeasurementEventCallback<long>((i, v, t, _) => measurements.Add((i.Name, v, t.ToArray())));
+        { if (instrument.Meter.Name == ConversionTelemetry.MeterName) { discovered.Add(instrument.Name); listener.EnableMeasurementEvents(instrument); } };
+        meter.SetMeasurementEventCallback<long>((i, v, t, _) =>
+        {
+            if (throwOnMeasurement) throw new InvalidOperationException("observer");
+            measurements.Add((i.Name, v, t.ToArray()));
+        });
         meter.SetMeasurementEventCallback<double>((i, v, t, _) => measurements.Add((i.Name, v, t.ToArray())));
         meter.Start();
         using var listener = new ActivityListener
@@ -48,6 +54,7 @@ public sealed class TelemetryTests : IDisposable
         await Assert.ThrowsAnyAsync<IOException>(() => ExcelConverter.ConvertFileAsync(input, path, "csv", maxOutputBytes: 1));
         using var cts = new CancellationTokenSource(); cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ExcelConverter.ConvertFileAsync(input, path, "csv", cancellationToken: cts.Token));
+        Assert.Contains("excelexportkit.file.operations", discovered);
         Assert.All(measurements, m => Assert.Equal(new[] { "outcome", "format" }, m.Tags.Select(t => t.Key)));
         Assert.Equal(new[] { "success", "failure", "cancelled" },
             measurements.Where(m => m.Name == "excelexportkit.file.operations").Select(m => m.Tags[0].Value));
@@ -66,21 +73,12 @@ public sealed class TelemetryTests : IDisposable
             Assert.Empty(a.Events);
         });
         Assert.Equal(result.OutputBytes, new FileInfo(path).Length);
-    }
-
-    [Fact]
-    public async Task ThrowingMetricObserverDoesNotChangePublicationResult()
-    {
-        using var meter = new MeterListener();
-        meter.InstrumentPublished = (instrument, listener) =>
-        { if (instrument.Meter.Name == ConversionTelemetry.MeterName) listener.EnableMeasurementEvents(instrument); };
-        meter.SetMeasurementEventCallback<long>((_, _, _, _) => throw new InvalidOperationException("observer"));
-        meter.Start();
-        string input = Source();
-        string path = Path.Combine(dir, "report.csv");
-        var result = await ExcelConverter.ConvertFileAsync(input, path, "csv");
-        Assert.Equal(result.OutputBytes, new FileInfo(path).Length);
+        // Exercise the throwing observer only after verifying healthy delivery.
+        throwOnMeasurement = true;
+        var second = await ExcelConverter.ConvertFileAsync(input, path, "csv");
+        Assert.Equal(second.OutputBytes, new FileInfo(path).Length);
         Assert.Contains("private-value", File.ReadAllText(path));
     }
+
     public void Dispose() => Directory.Delete(dir, true);
 }
