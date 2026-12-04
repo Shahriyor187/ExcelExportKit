@@ -253,9 +253,10 @@ public sealed class StreamingWorksheetTests
         using (var doc = SpreadsheetDocument.Open(input, true))
         {
             var sheet = doc.WorkbookPart!.WorksheetParts.Single();
-            var cell = sheet.Worksheet.Descendants<Cell>().Single(c => c.CellReference?.Value == "E2");
+            var worksheet = Assert.IsType<Worksheet>(sheet.Worksheet);
+            var cell = worksheet.Descendants<Cell>().Single(c => c.CellReference?.Value == "E2");
             cell.CellValue = null;
-            sheet.Worksheet.Save();
+            worksheet.Save();
         }
         input.Position = 0;
         await Assert.ThrowsAsync<InvalidDataException>(() => Read(input, new StreamingWorksheetOptions { ResolveSharedStrings = true }));
@@ -268,8 +269,9 @@ public sealed class StreamingWorksheetTests
         using (var doc = SpreadsheetDocument.Open(input, true))
         {
             var sheet = doc.WorkbookPart!.WorksheetParts.Single();
-            sheet.Worksheet.Descendants<Row>().Last().RowIndex = uint.MaxValue;
-            sheet.Worksheet.Save();
+            var worksheet = Assert.IsType<Worksheet>(sheet.Worksheet);
+            worksheet.Descendants<Row>().Last().RowIndex = uint.MaxValue;
+            worksheet.Save();
         }
         input.Position = 0;
         await Assert.ThrowsAsync<InvalidDataException>(() => Read(input));

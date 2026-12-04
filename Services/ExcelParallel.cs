@@ -55,7 +55,7 @@ public static class ExcelParallel
                 // it has been observed even when it fails.
                 TResult result = await pending.Peek().ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                pending.Dequeue();
+                _ = pending.Dequeue();
                 yield return result;
             }
         }

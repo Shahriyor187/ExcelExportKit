@@ -18,17 +18,25 @@ public sealed class StreamingTableOptions
     public long? MaxRows { get; init; }
     /// <summary>Maximum logical source cells selected, including synthesized interior gaps and header.</summary>
     public long MaxLogicalCells { get; init; } = 1_000_000;
+    /// <summary>Optional ordered column mappings and transformations.</summary>
     public IReadOnlyList<ExcelColumnMapping>? ColumnMappings { get; init; }
+    /// <summary>Optional report collecting schema-validation results.</summary>
     public SchemaValidationReport? ValidationReport { get; init; }
+    /// <summary>Whether to skip rows with no selected data.</summary>
     public bool SkipEmptyRows { get; init; }
+    /// <summary>Whether to retain raw value types in JSON output.</summary>
     public bool PreserveJsonTypes { get; init; }
     /// <summary>Interpret dotted projected column names as nested JSON objects.</summary>
     public bool JsonNestDottedNames { get; init; }
     /// <summary>Optional standalone HTML report appearance.</summary>
     public HtmlReportOptions? HtmlReport { get; init; }
+    /// <summary>Delimiter used for CSV output.</summary>
     public char CsvDelimiter { get; init; } = ',';
+    /// <summary>Whether to protect CSV text from spreadsheet formula interpretation.</summary>
     public bool CsvProtectFormulas { get; init; } = true;
+    /// <summary>Optional progress observer.</summary>
     public IProgress<ExportProgress>? Progress { get; init; }
+    /// <summary>Number of written rows between progress updates.</summary>
     public int ProgressIntervalRows { get; init; } = 1000;
 }
 
@@ -170,7 +178,7 @@ public static partial class ExcelConverter
                 var record = new Dictionary<string, object?>(headers!.Length, StringComparer.Ordinal);
                 for (int i = 0; i < headers.Length; i++)
                     record.Add(headers[i], options.PreserveJsonTypes ? row[i] : StreamingDisplay(row[i]));
-                await JsonSerializer.SerializeAsync(output, options.JsonNestDottedNames ? JsonHierarchy.Shape(record) : record, cancellationToken: token).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync<object>(output, options.JsonNestDottedNames ? (object)JsonHierarchy.Shape(record) : record, cancellationToken: token).ConfigureAwait(false);
                 first = false;
             }
             else if (html) await htmlWriter!.Row(row.Values.Select(StreamingDisplay)).ConfigureAwait(false);

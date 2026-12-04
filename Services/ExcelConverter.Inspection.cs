@@ -12,8 +12,11 @@ public sealed record WorkbookInspectionResult(long WorkbookBytes, IReadOnlyList<
 /// <summary>Bounds for a raw worksheet sample. Reader options control the physical range and archive limits.</summary>
 public sealed class WorksheetInspectionOptions
 {
+    /// <summary>Raw worksheet reader options used for the inspection.</summary>
     public StreamingWorksheetOptions Reader { get; init; } = new();
+    /// <summary>Maximum number of physical rows to inspect.</summary>
     public int MaxRows { get; init; } = 10_000;
+    /// <summary>Maximum number of observed columns.</summary>
     public int MaxColumns { get; init; } = 1024;
 }
 
@@ -22,6 +25,7 @@ public sealed record WorksheetColumnInspection(int ColumnNumber, long StoredCell
     long BlankCells, long FormulaCells, long ErrorCells, int MaxTextLength,
     IReadOnlyList<StreamingCellKind> ObservedKinds)
 {
+    /// <summary>Single observed cell kind, or null when none or multiple kinds were observed.</summary>
     public StreamingCellKind? InferredKind => ObservedKinds.Count == 1 ? ObservedKinds[0] : null;
 }
 
@@ -63,7 +67,7 @@ public static partial class ExcelConverter
         long bytes = lease.Stream.Length;
         using var document = SpreadsheetDocument.Open(new BorrowedStream(lease.Stream), false);
         var workbook = document.WorkbookPart ?? throw new InvalidDataException("Workbook part is missing.");
-        var sheets = workbook.Workbook.Sheets ?? throw new InvalidDataException("Workbook sheet list is missing.");
+        var sheets = workbook.Workbook?.Sheets ?? throw new InvalidDataException("Workbook sheet list is missing.");
         var result = new List<WorkbookSheetInspection>();
         foreach (var sheet in sheets.Elements<Sheet>())
         {

@@ -10,7 +10,20 @@ namespace ExportFiles.Services;
 /// <summary>Raw SpreadsheetML cell value kind; number formats are not interpreted.</summary>
 public enum StreamingCellKind
 {
-    Blank, Number, Boolean, Text, SharedStringIndex, Error, IsoDate
+    /// <summary>Stored blank cell.</summary>
+    Blank,
+    /// <summary>Raw numeric value.</summary>
+    Number,
+    /// <summary>Raw Boolean value.</summary>
+    Boolean,
+    /// <summary>Text value.</summary>
+    Text,
+    /// <summary>Unresolved index into the shared-string table.</summary>
+    SharedStringIndex,
+    /// <summary>Stored spreadsheet error.</summary>
+    Error,
+    /// <summary>Stored ISO date value.</summary>
+    IsoDate
 }
 
 /// <summary>One physically stored cell. ColumnNumber is one-based. RawValue is the stored lexical value,
@@ -24,11 +37,17 @@ public sealed record StreamingWorksheetRow(int RowNumber, IReadOnlyList<Streamin
 /// <summary>Options for the raw, forward-only worksheet reader. All row and column coordinates are one-based.</summary>
 public sealed class StreamingWorksheetOptions
 {
+    /// <summary>Optional case-insensitive worksheet name; takes precedence over the worksheet index.</summary>
     public string? WorksheetName { get; init; }
+    /// <summary>Zero-based worksheet index used when no name is specified.</summary>
     public int WorksheetIndex { get; init; }
+    /// <summary>First one-based worksheet row to include.</summary>
     public int FirstRow { get; init; } = 1;
+    /// <summary>Last one-based worksheet row to include.</summary>
     public int LastRow { get; init; } = 1_048_576;
+    /// <summary>First one-based worksheet column to include.</summary>
     public int FirstColumn { get; init; } = 1;
+    /// <summary>Last one-based worksheet column to include.</summary>
     public int LastColumn { get; init; } = 16_384;
     /// <summary>Allow formula cells, returning only their stored cached values, which may be missing or stale.</summary>
     public bool AllowCachedFormulas { get; init; }
@@ -40,13 +59,19 @@ public sealed class StreamingWorksheetOptions
     public long MaxSharedStringStoreBytes { get; init; } = 256L * 1024 * 1024;
     /// <summary>Maximum UTF-16 code units in one resolved string. Checked after reading one XML item.</summary>
     public int MaxSharedStringLength { get; init; } = 32_767;
+    /// <summary>Maximum workbook file size in bytes.</summary>
     public long MaxWorkbookFileBytes { get; init; } = 64L * 1024 * 1024;
+    /// <summary>Maximum total expanded workbook archive size in bytes.</summary>
     public long MaxUncompressedWorkbookBytes { get; init; } = 256L * 1024 * 1024;
+    /// <summary>Maximum number of workbook archive entries.</summary>
     public int MaxWorkbookArchiveEntries { get; init; } = 4096;
     /// <summary>Maximum number of physically stored cells emitted across selected rows.</summary>
     public long MaxCells { get; init; } = 1_000_000;
+    /// <summary>Controls whether non-seekable input may be buffered.</summary>
     public InputBufferingMode InputBufferingMode { get; init; } = InputBufferingMode.RejectNonSeekable;
+    /// <summary>Maximum bytes permitted when buffering non-seekable input.</summary>
     public long MaxBufferedInputBytes { get; init; } = 64L * 1024 * 1024;
+    /// <summary>Optional trusted directory for temporary input and shared-string storage.</summary>
     public string? TemporaryDirectory { get; init; }
 }
 
@@ -84,7 +109,7 @@ public static partial class ExcelConverter
         ValidateWorkbookInput(lease.Stream, limits, cancellationToken, rejectDuplicateEntries: true);
         using var document = SpreadsheetDocument.Open(new BorrowedStream(lease.Stream), false);
         var workbook = document.WorkbookPart ?? throw new InvalidDataException("Workbook part is missing.");
-        var sheets = workbook.Workbook.Sheets?.Elements<Sheet>().ToArray()
+        var sheets = workbook.Workbook?.Sheets?.Elements<Sheet>().ToArray()
             ?? throw new InvalidDataException("Workbook sheet list is missing.");
         var sheet = options.WorksheetName is not null
             ? sheets.FirstOrDefault(s => string.Equals(s.Name?.Value, options.WorksheetName, StringComparison.OrdinalIgnoreCase))
@@ -104,7 +129,8 @@ public static partial class ExcelConverter
             cancellationToken.ThrowIfCancellationRequested();
             if (!reader.IsStartElement || reader.ElementType != typeof(Row)) continue;
             // Load only the current row; never access WorksheetPart.Worksheet.
-            var row = (Row)reader.LoadCurrentElement();
+            var row = reader.LoadCurrentElement() as Row
+                ?? throw new InvalidDataException("Worksheet row could not be read.");
             if (row.RowIndex?.Value is uint explicitIndex && explicitIndex > 1_048_576)
                 throw new InvalidDataException("Worksheet row index exceeds Excel bounds.");
             int rowNumber = row.RowIndex?.Value is uint index

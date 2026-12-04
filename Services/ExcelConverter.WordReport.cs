@@ -5,26 +5,45 @@ using Wp = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace ExportFiles.Services;
 
-public enum WordReportPaper { A4, Letter }
+/// <summary>Supported report paper sizes.</summary>
+public enum WordReportPaper
+{
+    /// <summary>ISO A4 paper.</summary>
+    A4,
+    /// <summary>US Letter paper.</summary>
+    Letter
+}
 
 /// <summary>Opt-in DOCX report appearance. Word performs pagination and field calculation.</summary>
 public sealed class WordReportLayoutOptions
 {
+    /// <summary>Paper size of the generated document.</summary>
     public WordReportPaper Paper { get; init; }
+    /// <summary>Page margins in twentieths of a point.</summary>
     public int MarginTwips { get; init; } = 1080;
+    /// <summary>Header and footer distance from the page edge in twentieths of a point.</summary>
     public int HeaderFooterDistanceTwips { get; init; } = 360;
+    /// <summary>Body text size in points.</summary>
     public int BodyFontSizePoints { get; init; } = 10;
     /// <summary>Font family requested from the document viewer; fonts are not embedded.</summary>
     public string? FontFamily { get; init; }
     /// <summary>Optional language tag, such as uz-Latn-UZ or ru-RU.</summary>
     public string? Language { get; init; }
+    /// <summary>Title text size in points.</summary>
     public int TitleFontSizePoints { get; init; } = 20;
+    /// <summary>Optional report subtitle.</summary>
     public string? Subtitle { get; init; }
+    /// <summary>Hexadecimal table header fill color.</summary>
     public string HeaderColor { get; init; } = "#24466B";
+    /// <summary>Optional hexadecimal alternating row fill color.</summary>
     public string? AlternateRowColor { get; init; } = "#F1F5F9";
+    /// <summary>Hexadecimal table border color.</summary>
     public string BorderColor { get; init; } = "#D5DCE5";
+    /// <summary>Repeats the table header on subsequent pages.</summary>
     public bool RepeatTableHeader { get; init; } = true;
+    /// <summary>Requests that table rows stay together across page breaks.</summary>
     public bool PreventRowSplit { get; init; } = true;
+    /// <summary>Whether to show page numbers.</summary>
     public bool ShowPageNumbers { get; init; } = true;
     /// <summary>Positive relative widths for projected columns. Null divides available width equally.</summary>
     public IReadOnlyList<int>? ColumnWeights { get; init; }

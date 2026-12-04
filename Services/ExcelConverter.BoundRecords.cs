@@ -6,6 +6,7 @@ namespace ExportFiles.Services;
 public sealed class ExcelRecordSchema
 {
     private readonly Dictionary<string, int> ordinals;
+    /// <summary>Ordered headers in this record schema.</summary>
     public IReadOnlyList<string> Headers { get; }
 
     internal ExcelRecordSchema(string[] headers)
@@ -23,6 +24,7 @@ public sealed class ExcelRecordSchema
         throw new KeyNotFoundException($"Unknown projected column '{name}'.");
     }
 
+    /// <summary>Looks up the zero-based ordinal of a header.</summary>
     public bool TryGetOrdinal(string name, out int ordinal)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

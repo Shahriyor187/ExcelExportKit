@@ -43,7 +43,8 @@ public sealed class WordReportLayoutTests : IDisposable
         using var doc = WordprocessingDocument.Open(output, false);
         Assert.Empty(new OpenXmlValidator().Validate(doc));
         var main = doc.MainDocumentPart!;
-        var body = main.Document.Body!;
+        var document = Assert.IsType<Wp.Document>(main.Document);
+        var body = Assert.IsType<Wp.Body>(document.Body);
         var page = body.Descendants<Wp.PageSize>().Single();
         Assert.Equal(15840u, page.Width!.Value);
         Assert.Equal(12240u, page.Height!.Value);
@@ -56,7 +57,7 @@ public sealed class WordReportLayoutTests : IDisposable
         Assert.Equal("F1F5F9", rows[2].Descendants<Wp.Shading>().First().Fill!.Value);
         Assert.Equal(new[] { "9600", "4800" }, body.Descendants<Wp.GridColumn>().Select(c => c.Width!.Value));
         Assert.Single(rows[1].Descendants<Wp.Break>());
-        Assert.Equal(new[] { "PAGE", "NUMPAGES" }, main.FooterParts.Single().Footer.Descendants<Wp.SimpleField>().Select(f => f.Instruction!.Value!.Trim()));
+        Assert.Equal(new[] { "PAGE", "NUMPAGES" }, Assert.IsType<Wp.Footer>(main.FooterParts.Single().Footer).Descendants<Wp.SimpleField>().Select(f => f.Instruction!.Value!.Trim()));
     }
 
     [Fact]
@@ -70,8 +71,9 @@ public sealed class WordReportLayoutTests : IDisposable
         using var doc = WordprocessingDocument.Open(output, false);
         var main = doc.MainDocumentPart!;
         Assert.Empty(main.FooterParts);
-        Assert.Empty(main.Document.Descendants<Wp.TableHeader>());
-        Assert.Empty(main.Document.Descendants<Wp.CantSplit>());
+        var document = Assert.IsType<Wp.Document>(main.Document);
+        Assert.Empty(document.Descendants<Wp.TableHeader>());
+        Assert.Empty(document.Descendants<Wp.CantSplit>());
     }
 
     [Theory]

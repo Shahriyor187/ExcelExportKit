@@ -4,7 +4,9 @@ namespace ExportFiles.Services;
 /// after completion. Honor selection options, cancellation and caller stream ownership.</summary>
 public interface IExcelFormatProvider
 {
+    /// <summary>Identifier used to select this provider.</summary>
     string FormatId { get; }
+    /// <summary>Converts the input to the requested format in the caller-owned output.</summary>
     Task WriteAsync(Stream input, Stream output, ExcelConversionOptions options, CancellationToken cancellationToken);
 }
 
@@ -14,8 +16,10 @@ public sealed class ExcelFormatRegistry
     private static readonly HashSet<string> BuiltIns = new(StringComparer.OrdinalIgnoreCase)
         { "csv", "tsv", "json", "html", "pdf", "docx" };
     private readonly Dictionary<string, IExcelFormatProvider> custom = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Canonical identifiers of built-in and registered formats.</summary>
     public IReadOnlyList<string> SupportedFormats { get; }
 
+    /// <summary>Creates a registry with optional trusted custom providers.</summary>
     public ExcelFormatRegistry(IEnumerable<IExcelFormatProvider>? providers = null)
     {
         if (providers is not null)
@@ -39,6 +43,7 @@ public sealed class ExcelFormatRegistry
         return id;
     }
 
+    /// <summary>Returns whether a valid format identifier is supported.</summary>
     public bool Supports(string formatId)
     {
         string id = ValidateId(formatId);

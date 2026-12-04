@@ -42,7 +42,8 @@ public static partial class ExcelConverter
                     if (!reader.IsStartElement || reader.ElementType != typeof(SharedStringItem)) continue;
                     if (store.count >= options.MaxSharedStrings)
                         throw new InvalidDataException("Shared string count exceeds configured limit.");
-                    var item = (SharedStringItem)reader.LoadCurrentElement();
+                    var item = reader.LoadCurrentElement() as SharedStringItem
+                        ?? throw new InvalidDataException("Shared string item could not be read.");
                     // Exclude phonetic annotation text, preserve whitespace and rich text run order.
                     var text = string.Concat(item.ChildElements.Select(e => e is Text t ? t.Text : e is Run run ? run.Text?.Text : null));
                     if (text.Length > options.MaxSharedStringLength)

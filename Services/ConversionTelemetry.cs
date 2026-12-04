@@ -6,7 +6,9 @@ namespace ExportFiles.Services;
 /// <summary>Opt-in diagnostics for staged file operations; no network transport is installed.</summary>
 public static class ConversionTelemetry
 {
+    /// <summary>Name of the activity source for diagnostic subscriptions.</summary>
     public const string ActivitySourceName = "ExcelExportKit";
+    /// <summary>Name of the meter for diagnostic subscriptions.</summary>
     public const string MeterName = "ExcelExportKit";
 
     // Keep observer-triggering initialization inside guarded calls.
