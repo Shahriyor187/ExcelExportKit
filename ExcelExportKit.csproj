@@ -32,6 +32,12 @@
     <Compile Remove="tests/**/*.cs" />
     <Compile Remove="examples/**/*.cs" />
     <Compile Remove="extensions/**/*.cs" />
+    <!-- Build-only compiler extension; packaged as an analyzer, not a runtime library. -->
+    <ProjectReference Include="extensions/ExcelExportKit.Generator/ExcelExportKit.Generator.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot;PublishTrimmed;TrimMode" />
+    <None Include="extensions/ExcelExportKit.Generator/bin/$(Configuration)/netstandard2.0/ExcelExportKit.Generator.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" />
     <!-- Explicit package includes are required for NuGet readme discovery. -->
     <None Remove="README.md;LICENSE.txt" />
     <None Include="README.md" Pack="true" PackagePath="" />

@@ -1,0 +1,7 @@
+using ExportFiles.Services;
+[GenerateExcelRecordMap]
+public partial class InvalidModel
+{
+    public InvalidModel(int id) {}
+}
+public static class Program { public static void Main() {} }
