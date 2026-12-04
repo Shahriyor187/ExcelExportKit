@@ -1,0 +1,94 @@
+name: Public real-world workload validation
+on:
+  push:
+    branches: ["validation/v2.2.0-public-workload"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Shahriyor187/ExcelExportKit
+          ref: 28852f0f2b98c3aff7e2dd98dfaf2c74b4cabff5
+          path: excel
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Shahriyor187/DataExport
+          ref: 7662f7fab8d5d070f10d06d4c736cc1bd38009f1
+          path: data
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: DataScienceForPublicPolicy/data-sets
+          ref: 2eee11c52cfa6ae87f444e7aa78ba26c006ae13a
+          path: public-data
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Prepare independently parsed public CSV observations
+        run: |
+          python3 - <<'PY'
+          import csv, json
+          with open("public-data/data/doe_usgulf.csv", encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.reader(f))
+          assert rows[0][0] == "Date"
+          result = [{"Date": r[0], "Price": float(r[1])} for r in rows[1:] if len(r) == 2 and r[0] and r[1] not in ("", "NA", ".")]
+          assert len(result) > 100
+          with open("expected.json", "w") as f:
+              json.dump(result, f)
+          print("Public CSV observations:", len(result))
+          PY
+      - name: Pack the exact release revisions
+        run: |
+          dotnet pack data/DataExport.csproj -c Release -o "$RUNNER_TEMP/feed"
+          dotnet pack excel/ExcelExportKit.csproj -c Release -o "$RUNNER_TEMP/feed"
+          sha256sum "$RUNNER_TEMP/feed/"*.nupkg
+      - name: Run public workload using installed packages on both frameworks
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/NuGet.Config" <<EOF
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="candidate" value="$RUNNER_TEMP/feed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <packageSourceMapping>
+              <packageSource key="candidate">
+                <package pattern="DataExport" />
+                <package pattern="ExcelExportKit" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="*" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          EOF
+          mkdir -p evidence
+          for tfm in net8.0 net10.0; do
+            folder="$RUNNER_TEMP/$tfm"
+            dotnet new console -f "$tfm" -o "$folder" --no-restore
+            project="$folder/$tfm.csproj"
+            dotnet add "$project" package DataExport --version '[2.2.0]' --no-restore
+            dotnet add "$project" package ExcelExportKit --version '[2.2.0]' --no-restore
+            cp harness/tests/PublicWorkloadValidation/Program.cs "$folder/Program.cs"
+            dotnet restore "$project" --configfile "$RUNNER_TEMP/NuGet.Config" --packages "$RUNNER_TEMP/isolated-packages" --no-cache
+            dotnet run --project "$project" -c Release --no-restore -- "$PWD/expected.json" "$PWD/public-data/data/doe_ny.xlsx" "$RUNNER_TEMP/output-$tfm" | tee "evidence/$tfm.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-workload-evidence
+          path: evidence/
+          if-no-files-found: error
