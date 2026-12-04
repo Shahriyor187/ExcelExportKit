@@ -171,10 +171,28 @@ try
     var registryFile = await registry.ConvertStreamingFileAsync(source, Path.Combine(root, "registry.csv"), "csv");
     if (registryFile.Summary?.RowsWritten != 2 || !File.ReadAllText(registryFile.OutputPath).Contains("Amina,1450"))
         throw new Exception("Registry conversion mismatch.");
+    var generated = new List<GeneratedStudent>();
+    await foreach (var student in ExcelConverter.ReadBoundRecordsAsync(source, GeneratedStudent.BindExcelRecord))
+        generated.Add(student);
+    if (generated.Count != 2 || generated[0].Name != "Amina" || generated[0].Score != 1450 ||
+        generated[1].Name != "Ali" || generated[1].Score != 1400)
+        throw new Exception("Installed generator mapping mismatch.");
+    if (File.Exists(Path.Combine(AppContext.BaseDirectory, "ExcelExportKit.Generator.dll")))
+        throw new Exception("Compiler extension leaked into runtime output.");
     Console.WriteLine("Packed ExcelExportKit consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }
 finally
 {
     Directory.Delete(root, recursive: true);
+}
+
+[GenerateExcelRecordMap]
+internal partial class GeneratedStudent
+{
+    public string Name { get; }
+    public int Score { get; }
+    [ExcelRecordConstructor]
+    private GeneratedStudent([ExcelMapColumn("Student")] string name, [ExcelMapColumn("Score")] int score)
+    { Name = name; Score = score; }
 }

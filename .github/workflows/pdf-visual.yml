@@ -9,7 +9,7 @@ on:
       - "tests/ExcelExportKit.VisualChecks/**"
       - ".github/workflows/pdf-visual.yml"
   push:
-    branches: [master, "feat/phase-4-reporting"]
+    branches: [master, "feat/phase-4-reporting", "feat/phase-6-acceptance"]
   workflow_dispatch:
 
 permissions:

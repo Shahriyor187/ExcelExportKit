@@ -48,6 +48,7 @@ streamed.Position = 0;
 using var csv = new MemoryStream();
 await ExcelConverter.ToCSVAsync(streamed, csv);
 Check(Encoding.UTF8.GetString(csv.ToArray()).Replace("\r\n", "\n") == "Id,Text\n1,streamed\n", "Forward-only XLSX interoperability");
+await AdvancedRoundTrip.RunAsync();
 Console.WriteLine("Cross-package integration passed.");
 
 static async IAsyncEnumerable<object> Rows()

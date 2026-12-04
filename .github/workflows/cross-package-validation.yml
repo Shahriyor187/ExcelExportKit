@@ -1,8 +1,10 @@
 name: Cross-package release validation
 
 on:
+  push:
+    branches: [master, "feat/phase-6-acceptance"]
   pull_request:
-    branches: [master]
+    branches: [master, "feat/phase-5-extensibility"]
     paths:
       - 'Services/**'
       - 'tests/CrossPackageConsumer/**'
@@ -25,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Shahriyor187/DataExport
-          ref: cd86cfe7b1389b7c166fb0add88da7101e0426ef
+          ref: 5a7a7fa421a1ec616432cf4da6095a0d61910fad
           path: data
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -71,13 +73,20 @@ jobs:
             project="$folder/$tfm.csproj"
             dotnet add "$project" package DataExport --version '[2.1.0]' --no-restore
             dotnet add "$project" package ExcelExportKit --version '[2.1.0]' --no-restore
-            cp excel/tests/CrossPackageConsumer/Program.cs "$folder/Program.cs"
+            cp excel/tests/CrossPackageConsumer/*.cs "$folder/"
             dotnet restore "$project" --configfile "$work/NuGet.Config" --packages "$work/packages" --force --no-cache
             python3 - "$folder/obj/project.assets.json" <<'PY'
           import json, sys
           data = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert all(v["type"] == "package" for v in data["libraries"].values()), "Project reference leaked into consumer"
           for name in ("DataExport", "ExcelExportKit"):
-              assert name + "/2.1.0" in data["libraries"], name
+              key = name + "/2.1.0"
+              assert data["libraries"][key]["type"] == "package", name
+              assert "analyzers/dotnet/cs/" + name + ".Generator.dll" in data["libraries"][key]["files"], name
+              for target in data["targets"].values():
+                  if key in target:
+                      other = "ExcelExportKit" if name == "DataExport" else "DataExport"
+                      assert other not in target[key].get("dependencies", {}), name
           PY
             echo "Cross-package consumer: $tfm"
             dotnet run --project "$project" -c Release --no-restore

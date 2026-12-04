@@ -1,0 +1,57 @@
+using ClosedXML.Excel;
+using ExportFiles.Services;
+using System.Text.Json;
+
+string dir = Directory.CreateTempSubdirectory("excel-example-").FullName;
+try
+{
+    string input = Path.Combine(dir, "students.xlsx");
+    using (var book = new XLWorkbook())
+    {
+        var sheet = book.AddWorksheet("Students");
+        sheet.Cell("A1").Value = "Name";
+        sheet.Cell("B1").Value = "Score";
+        sheet.Cell("A2").Value = "Amina";
+        sheet.Cell("B2").Value = 1450;
+        sheet.Cell("A3").Value = "Invalid";
+        sheet.Cell("B3").Value = -1;
+        sheet.Cell("A4").Value = "Ali";
+        sheet.Cell("B4").Value = 1500;
+        book.SaveAs(input);
+    }
+    var validation = new SchemaValidationReport(SchemaValidationMode.SkipInvalidRow, maxWarnings: 10);
+    var options = new StreamingTableOptions
+    {
+        Reader = new StreamingWorksheetOptions { WorksheetName = "Students", TemporaryDirectory = dir },
+        PreserveJsonTypes = true, JsonNestDottedNames = true, ValidationReport = validation,
+        ColumnMappings = [new("Name", OutputHeader: "student.name"),
+            new("Score", OutputHeader: "student.score") { Schema = new() { Minimum = 0, Maximum = 1600 } }]
+    };
+    var typed = new List<Student>();
+    await foreach (var student in ExcelConverter.ReadBoundRecordsAsync(input, Student.BindExcelRecord, options))
+        typed.Add(student);
+    if (typed.Count != 2 || typed[0].Name != "Amina" || typed[1].Score != 1500)
+        throw new Exception("Generated binder example failed.");
+    var result = await new ExcelFormatRegistry().ConvertStreamingFileAsync(input,
+        Path.Combine(dir, "students.json"), "json", options, maxOutputBytes: 1024 * 1024);
+    using var json = JsonDocument.Parse(File.ReadAllBytes(result.OutputPath));
+    if (result.Summary?.RowsWritten != 2 || result.Summary.RowsSkippedBySchema != 1 ||
+        json.RootElement[1].GetProperty("student").GetProperty("score").GetInt32() != 1500)
+        throw new Exception("Unexpected JSON result.");
+    var html = await ExcelConverter.ConvertStreamingFileAsync(input, Path.Combine(dir, "students.html"), "html",
+        new StreamingTableOptions { HtmlReport = new() { Title = "Student scores" } });
+    if (html.Summary?.RowsWritten != 3) throw new Exception("HTML example failed.");
+    if (Directory.EnumerateDirectories(dir).Any()) throw new Exception("Temporary resources remain.");
+    Console.WriteLine("Development example passed.");
+}
+finally { Directory.Delete(dir, true); }
+
+[GenerateExcelRecordMap]
+public partial class Student
+{
+    public string Name { get; }
+    public int Score { get; }
+    [ExcelRecordConstructor]
+    public Student([ExcelMapColumn("student.name")] string name, [ExcelMapColumn("student.score")] int score)
+    { Name = name; Score = score; }
+}

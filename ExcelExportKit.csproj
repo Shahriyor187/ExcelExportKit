@@ -10,8 +10,8 @@
     <EnablePackageValidation>true</EnablePackageValidation>
     <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
     <Authors>Shahriyor Murodilov</Authors>
-    <Description>Convert XLSX worksheets to CSV, TSV, typed JSON, styled PDF and DOCX. Supports stream and file conversions, row selection, progress reporting, batch conversion and configurable workbook input limits.</Description>
-    <PackageTags>excel;xlsx;csv;tsv;json;pdf;word;docx;conversion;export;spreadsheet;streams;reporting</PackageTags>
+    <Description>Convert XLSX to CSV, TSV, typed JSON, PDF, DOCX and HTML. Raw streaming extraction, safe-file publication, validation, generated record binding, parallel processing and configurable reporting.</Description>
+    <PackageTags>excel;xlsx;csv;tsv;json;pdf;word;docx;html;conversion;streaming;reporting;source-generator</PackageTags>
     <PackageProjectUrl>https://github.com/Shahriyor187/ExcelExportKit</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Shahriyor187/ExcelExportKit</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -32,6 +32,12 @@
     <Compile Remove="tests/**/*.cs" />
     <Compile Remove="examples/**/*.cs" />
     <Compile Remove="extensions/**/*.cs" />
+    <!-- Build-only compiler extension; packaged as an analyzer, not a runtime library. -->
+    <ProjectReference Include="extensions/ExcelExportKit.Generator/ExcelExportKit.Generator.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishAot;PublishTrimmed;TrimMode" />
+    <None Include="extensions/ExcelExportKit.Generator/bin/$(Configuration)/netstandard2.0/ExcelExportKit.Generator.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" />
     <!-- Explicit package includes are required for NuGet readme discovery. -->
     <None Remove="README.md;LICENSE.txt" />
     <None Include="README.md" Pack="true" PackagePath="" />
