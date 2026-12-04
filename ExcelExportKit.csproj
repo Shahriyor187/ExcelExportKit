@@ -5,10 +5,10 @@
     <Nullable>enable</Nullable>
 
     <PackageId>ExcelExportKit</PackageId>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <!-- Compare against the actual published package, not a source snapshot. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>2.1.0</PackageValidationBaselineVersion>
     <Authors>Shahriyor Murodilov</Authors>
     <Description>Convert XLSX to CSV, TSV, typed JSON, PDF, DOCX and HTML. Raw streaming extraction, safe-file publication, validation, generated record binding, parallel processing and configurable reporting.</Description>
     <PackageTags>excel;xlsx;csv;tsv;json;pdf;word;docx;html;conversion;streaming;reporting;source-generator</PackageTags>
@@ -17,6 +17,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Safe-file conversion, raw streaming extraction, validation, inspection, typed records, configurable reporting, generated binders, custom providers and telemetry. See docs/RELEASE_2_2_DRAFT.md for migration and limitations.</PackageReleaseNotes>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
