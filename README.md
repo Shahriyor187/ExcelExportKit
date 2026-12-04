@@ -7,7 +7,7 @@
 Convert Excel worksheets (`.xlsx`) to CSV, TSV, JSON, PDF and Word (DOCX), with worksheet selection, optional PDF formatting and batch conversion. Version 2.1.0 introduced dedicated TSV conversion, row windows, stream input/output and progress reporting.
 
 
-> **Version guide:** This source and package documentation describe v2.2.0. The earlier [v2.1.0 package](https://www.nuget.org/packages/ExcelExportKit/2.1.0) does not contain the v2.2.0 APIs. Check [NuGet](https://www.nuget.org/packages/ExcelExportKit) for published versions; source availability alone does not imply publication. See [v2.2.0 release notes](docs/RELEASE_2_2_DRAFT.md) and [v2.1.0 release notes](docs/RELEASE_V2_1_NOTES.md). Targets .NET 8 and .NET 10; prefer a supported runtime.
+> **Version guide:** This source and package documentation describe v2.2.0. The earlier [v2.1.0 package](https://www.nuget.org/packages/ExcelExportKit/2.1.0) does not contain the v2.2.0 APIs. Version 2.2.0 was published on December 4, 2026. See [NuGet v2.2.0](https://www.nuget.org/packages/ExcelExportKit/2.2.0) and [GitHub v2.2.0](https://github.com/Shahriyor187/ExcelExportKit/releases/tag/v2.2.0). See [v2.2.0 release notes](docs/RELEASE_2_2_DRAFT.md) and [v2.1.0 release notes](docs/RELEASE_V2_1_NOTES.md). Targets .NET 8 and .NET 10; prefer a supported runtime.
 
 ## v2.2.0 feature guide
 
@@ -51,7 +51,7 @@ See [acceptance checklist](docs/PHASE_1H_ACCEPTANCE.md) and [operation summaries
 ## Installation
 
 ```bash
-dotnet add package ExcelExportKit
+dotnet add package ExcelExportKit --version 2.2.0
 ```
 
 ## Choose a conversion API
