@@ -31,7 +31,8 @@ public sealed class ReportFontTests : IDisposable
         });
         using var doc = WordprocessingDocument.Open(path, false);
         Assert.Empty(new OpenXmlValidator().Validate(doc));
-        var body = doc.MainDocumentPart!.Document.Body!;
+        var document = Assert.IsType<Wp.Document>(doc.MainDocumentPart!.Document);
+        var body = Assert.IsType<Wp.Body>(document.Body);
         Assert.Contains("Ўзбекистон — Привет — Ελληνικά", body.InnerText);
         Assert.All(body.Descendants<Wp.RunFonts>(), f =>
         {
