@@ -16,7 +16,31 @@ internal static class SafeFileOutput
 {
     internal static async Task<ConversionFileResult> WriteAsync(
         string outputFile, long? maxOutputBytes, Func<Stream, CancellationToken, Task> write,
-        CancellationToken cancellationToken, Func<OperationSummary> summarize)
+        CancellationToken cancellationToken, Func<OperationSummary?> summarize)
+    {
+        long started = Stopwatch.GetTimestamp();
+        var activity = ConversionTelemetry.Start();
+        try
+        {
+            var result = await WriteCoreAsync(outputFile, maxOutputBytes, write, cancellationToken, summarize).ConfigureAwait(false);
+            ConversionTelemetry.End(activity, started, "success", result.OutputBytes, result.Summary);
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            ConversionTelemetry.End(activity, started, "cancelled", null, null);
+            throw;
+        }
+        catch
+        {
+            ConversionTelemetry.End(activity, started, "failure", null, null);
+            throw;
+        }
+    }
+
+    private static async Task<ConversionFileResult> WriteCoreAsync(
+        string outputFile, long? maxOutputBytes, Func<Stream, CancellationToken, Task> write,
+        CancellationToken cancellationToken, Func<OperationSummary?> summarize)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputFile);
         if (maxOutputBytes is <= 0)

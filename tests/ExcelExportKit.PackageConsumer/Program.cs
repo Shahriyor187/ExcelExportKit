@@ -154,6 +154,23 @@ try
             throw new Exception("HTML reporting mismatch.");
     }
 
+    var bound = new List<(string Name, int Score)>();
+    await foreach (var record in ExcelConverter.ReadBoundRecordsAsync<(string Name, int Score)>(source, schema =>
+    {
+        int name = schema.GetOrdinal("Student"), score = schema.GetOrdinal("Score");
+        return row => (row.Get<string>(name), row.GetInt32(score));
+    })) bound.Add(record);
+    if (!bound.SequenceEqual(new[] { ("Amina", 1450), ("Ali", 1400) }))
+        throw new Exception("Bound mapping mismatch.");
+    var parallel = new List<int>();
+    await foreach (var score in ExcelConverter.ReadParallelRecordsAsync(source,
+        (row, _) => ValueTask.FromResult(row.GetInt32("Score") + 1), 2)) parallel.Add(score);
+    if (!parallel.SequenceEqual(new[] {1451, 1401}))
+        throw new Exception("Parallel mapping mismatch.");
+    var registry = new ExcelFormatRegistry();
+    var registryFile = await registry.ConvertStreamingFileAsync(source, Path.Combine(root, "registry.csv"), "csv");
+    if (registryFile.Summary?.RowsWritten != 2 || !File.ReadAllText(registryFile.OutputPath).Contains("Amina,1450"))
+        throw new Exception("Registry conversion mismatch.");
     Console.WriteLine("Packed ExcelExportKit consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }

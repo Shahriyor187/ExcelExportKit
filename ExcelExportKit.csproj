@@ -31,6 +31,7 @@
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
     <Compile Remove="examples/**/*.cs" />
+    <Compile Remove="extensions/**/*.cs" />
     <!-- Explicit package includes are required for NuGet readme discovery. -->
     <None Remove="README.md;LICENSE.txt" />
     <None Include="README.md" Pack="true" PackagePath="" />

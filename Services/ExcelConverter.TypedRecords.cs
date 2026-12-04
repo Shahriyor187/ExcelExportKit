@@ -31,9 +31,11 @@ public sealed class ExcelRecord
         throw new InvalidDataException($"Unexpected value type at row {RowNumber}, column '{headers[index]}'.");
     }
     /// <summary>Explicit checked conversion of a native integral Excel number to Int32.</summary>
-    public int GetInt32(string name)
+    public int GetInt32(string name) => GetInt32(Find(name));
+
+    /// <summary>Checked integral conversion at a zero-based projected column ordinal.</summary>
+    public int GetInt32(int index)
     {
-        int index = Find(name);
         if (values[index] is int i) return i;
         if (values[index] is double d && double.IsFinite(d) && d == Math.Truncate(d) &&
             d >= int.MinValue && d <= int.MaxValue) return (int)d;
