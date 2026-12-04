@@ -446,3 +446,5 @@ Use `ReadBoundRecordsAsync<T>` to resolve projected column ordinals once. Annota
 ## Acceptance evidence (Phase 6 preview, unreleased)
 
 See [stress](docs/PHASE_6A_STRESS.md), [fuzz](docs/PHASE_6B_FUZZ.md), [security](docs/PHASE_6C_SECURITY.md), [cross-package integration](docs/PHASE_6D_INTEGRATION.md), [installed analyzers](docs/PHASE_6E_ANALYZER.md) and [release comparison](docs/PHASE_6F_REGRESSION.md). These are scoped synthetic acceptance workloads, not certification or a universal performance guarantee.
+
+For the proposed next release, see [draft release notes](docs/RELEASE_2_2_DRAFT.md) and [final acceptance checklist](docs/PHASE_6H_RELEASE_READINESS.md). The release remains unapproved and unpublished.

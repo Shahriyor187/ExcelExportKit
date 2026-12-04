@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Shahriyor187/DataExport
-          ref: 22346e0fe579febe48c5fb1f15d41eb33f9e2000
+          ref: deabc2f02f1e3bb11324bfc6ebad02f03e1607e3
           path: data
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
