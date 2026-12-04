@@ -15,7 +15,8 @@ public enum InputBufferingMode
 public sealed class ExcelConversionOptions
 {
     /// <summary>Optional row progress notifications. Await the export itself to determine success.</summary>
-    public IProgress<ExportProgress>? Progress { get; init; }
+    public IProgress<ExportProgress>? Progress { get => progress; init => progress = value; }
+    private IProgress<ExportProgress>? progress;
     /// <summary>Number of data rows between progress notifications.</summary>
     public int ProgressIntervalRows { get; init; } = 1000;
 
@@ -56,6 +57,30 @@ public sealed class ExcelConversionOptions
     /// of this range is treated as headers and only its cells are converted.
     /// </summary>
     public string? RangeAddress { get; set; }
+
+    /// <summary>Optional one-based worksheet header row within the selected range. Earlier rows are ignored.</summary>
+    public int? HeaderRowNumber { get; init; }
+
+    /// <summary>Optional ordered column projection by normalized header or zero-based index relative to the selected range.</summary>
+    public IReadOnlyList<ExcelColumnMapping>? ColumnMappings { get => columnMappings; init => columnMappings = value; }
+    private IReadOnlyList<ExcelColumnMapping>? columnMappings;
+
+    /// <summary>Optional validation policy and bounded warning collector. Null uses strict mode.</summary>
+    public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
+    private SchemaValidationReport? validationReport;
+
+    internal OperationCapture? Capture { get; private set; }
+
+    internal ExcelConversionOptions WithOperationCapture(OperationCapture capture)
+    {
+        var copy = (ExcelConversionOptions)MemberwiseClone();
+        copy.progress = capture;
+        copy.validationReport = capture.Report;
+        copy.columnMappings = ColumnMappings?.Select(m => m is null ? null! : m with
+        { Culture = m.Culture is null ? null : System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
+        copy.Capture = capture;
+        return copy;
+    }
 
     /// <summary>Skip rows whose selected cells contain no values.</summary>
     public bool SkipEmptyRows { get; set; }

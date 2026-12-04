@@ -159,6 +159,7 @@ public static partial class ExcelConverter
             throw new ArgumentOutOfRangeException(nameof(options.WorksheetIndex));
 
         ValidateRowWindow(options);
+        RejectLayoutProjection(options);
         ValidateWorkbookInput(input, options, cancellationToken);
         using var workbook = new XLWorkbook(new BorrowedStream(input));
         cancellationToken.ThrowIfCancellationRequested();

@@ -390,10 +390,18 @@ public static partial class ExcelConverter
         var firstColumn = usedRange.RangeAddress.FirstAddress.ColumnNumber;
         var lastColumn = usedRange.RangeAddress.LastAddress.ColumnNumber;
         ValidateSelectedCells(firstRow, lastRow, firstColumn, lastColumn, options);
+        if (options.HeaderRowNumber is int headerRow)
+        {
+            if (headerRow < firstRow || headerRow > lastRow)
+                throw new ArgumentOutOfRangeException(nameof(options.HeaderRowNumber));
+            firstRow = headerRow;
+        }
         var rawHeaders = Enumerable.Range(firstColumn, lastColumn - firstColumn + 1)
             .Select(col => worksheet.Cell(firstRow, col).GetFormattedString(CultureInfo.InvariantCulture).Trim())
             .ToList();
-        var headers = MakeUniqueHeaders(rawHeaders);
+        var sourceHeaders = MakeUniqueHeaders(rawHeaders);
+        var projection = ResolveColumnProjection(sourceHeaders, options.ColumnMappings);
+        var headers = projection.Select(p => p.Header).ToArray();
         var displayRows = new List<IReadOnlyList<string>>();
         // Only native JSON needs the second, typed representation. CSV, PDF,
         // Word and default JSON should not allocate a duplicate cell matrix.
@@ -404,34 +412,73 @@ public static partial class ExcelConverter
         for (var row = dataStart; row <= dataEnd; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            options.Capture?.SelectRow();
+            bool invalid = false;
             var display = new List<string>();
             List<object?>? typed = typedRows is null ? null : new List<object?>();
-            for (var col = firstColumn; col <= lastColumn; col++)
+            foreach (var column in projection)
             {
-                var cell = worksheet.Cell(row, col);
-                var formatted = cell.GetFormattedString(CultureInfo.InvariantCulture);
-                display.Add(formatted);
-                if (typed is not null)
-                    typed.Add(cell.DataType switch
+                var cell = worksheet.Cell(row, firstColumn + column.Index);
+                if (column.Mapping is { } mapping && (mapping.HasValuePolicy || mapping.Schema is not null))
+                {
+                    object? native = cell.DataType switch
                     {
                         XLDataType.Number => cell.GetDouble(),
                         XLDataType.Boolean => cell.GetBoolean(),
                         XLDataType.DateTime => cell.GetDateTime(),
-                        XLDataType.TimeSpan => cell.GetTimeSpan().ToString(),
+                        XLDataType.TimeSpan => cell.GetTimeSpan(),
                         XLDataType.Blank => null,
-                        _ => formatted
-                    });
+                        _ => cell.GetFormattedString(CultureInfo.InvariantCulture)
+                    };
+                    if (mapping.Schema is not null && !mapping.Schema.Check(native, true, row, sourceHeaders[column.Index], options.ValidationReport))
+                    {
+                        invalid = true;
+                        display.Add(string.Empty);
+                        typed?.Add(null);
+                    }
+                    else if (mapping.HasValuePolicy)
+                    {
+                        var transformed = mapping.Transform(native);
+                        display.Add(Convert.ToString(transformed, CultureInfo.InvariantCulture) ?? string.Empty);
+                        typed?.Add(transformed);
+                    }
+                    else
+                    {
+                        // Validation alone must not alter the original display or typed serialization.
+                        display.Add(cell.GetFormattedString(CultureInfo.InvariantCulture));
+                        typed?.Add(native is TimeSpan span ? span.ToString() : native);
+                    }
+                }
+                else
+                {
+                    var formatted = cell.GetFormattedString(CultureInfo.InvariantCulture);
+                    display.Add(formatted);
+                    if (typed is not null)
+                        typed.Add(cell.DataType switch
+                        {
+                            XLDataType.Number => cell.GetDouble(),
+                            XLDataType.Boolean => cell.GetBoolean(),
+                            XLDataType.DateTime => cell.GetDateTime(),
+                            XLDataType.TimeSpan => cell.GetTimeSpan().ToString(),
+                            XLDataType.Blank => null,
+                            _ => formatted
+                        });
+                }
             }
             rowExtracted?.Invoke(row);
+            if (options.ValidationReport?.ShouldSkip(invalid) == true) continue;
             if (options.SkipEmptyRows && display.All(string.IsNullOrWhiteSpace))
+            {
+                options.Capture?.SkipEmptyRow();
                 continue;
+            }
             displayRows.Add(display);
             if (typed is not null)
                 typedRows!.Add(typed);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (headers.Count == 0)
+        if (headers.Length == 0)
             throw new InvalidDataException("The worksheet has no columns.");
         return new SelectedWorksheet(headers, displayRows,
             typedRows is null

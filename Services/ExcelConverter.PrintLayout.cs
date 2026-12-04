@@ -132,6 +132,7 @@ public static partial class ExcelConverter
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(options);
         ValidateRowWindow(options);
+        RejectLayoutProjection(options);
         if (!options.PdfPreserveCellFormatting)
             throw new ArgumentException(
                 "PdfUseWorksheetPrintSettings requires PdfPreserveCellFormatting.",

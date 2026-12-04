@@ -54,6 +54,38 @@ try
     }
     if (new FileInfo(docx).Length < 100)
         throw new Exception("DOCX package output is missing.");
+
+    var validation = new SchemaValidationReport(SchemaValidationMode.SkipInvalidRow, maxWarnings: 1);
+    var safePath = Path.Combine(root, "safe.json");
+    var safe = await ExcelConverter.ConvertFileAsync(source, safePath, "json", new ExcelConversionOptions
+    {
+        PreserveJsonTypes = true,
+        ValidationReport = validation,
+        ColumnMappings = [
+            new(SourceHeader: "Score", OutputHeader: "Points") { Schema = new() { Minimum = 1420 } },
+            new(SourceHeader: "Student") { ValueConverter = _ => "[redacted]" }
+        ]
+    }, maxOutputBytes: 4096);
+    if (safe.Summary is not { RowsSelected: 2, RowsWritten: 1, RowsSkippedBySchema: 1, InvalidCells: 1 } ||
+        safe.OutputBytes != new FileInfo(safePath).Length || validation.Warnings.Count != 1)
+        throw new Exception("Safe file summary mismatch.");
+    using (var result = JsonDocument.Parse(File.ReadAllText(safePath)))
+    {
+        var row = result.RootElement[0];
+        if (result.RootElement.GetArrayLength() != 1 || row.GetProperty("Points").GetDouble() != 1450 ||
+            row.GetProperty("Student").GetString() != "[redacted]")
+            throw new Exception("Safe file content mismatch.");
+    }
+    var original = File.ReadAllBytes(safePath);
+    try
+    {
+        await ExcelConverter.ConvertFileAsync(source, safePath, "json", maxOutputBytes: 1);
+        throw new Exception("Expected output limit rejection.");
+    }
+    catch (IOException) { }
+    if (!original.SequenceEqual(File.ReadAllBytes(safePath)))
+        throw new Exception("Safe operation replaced prior destination on failure.");
+
     Console.WriteLine("Packed ExcelExportKit consumer OK: " +
         System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
 }
