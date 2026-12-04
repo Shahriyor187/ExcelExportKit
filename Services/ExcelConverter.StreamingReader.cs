@@ -10,7 +10,20 @@ namespace ExportFiles.Services;
 /// <summary>Raw SpreadsheetML cell value kind; number formats are not interpreted.</summary>
 public enum StreamingCellKind
 {
-    Blank, Number, Boolean, Text, SharedStringIndex, Error, IsoDate
+    /// <summary>Stored blank cell.</summary>
+    Blank,
+    /// <summary>Raw numeric value.</summary>
+    Number,
+    /// <summary>Raw Boolean value.</summary>
+    Boolean,
+    /// <summary>Text value.</summary>
+    Text,
+    /// <summary>Unresolved index into the shared-string table.</summary>
+    SharedStringIndex,
+    /// <summary>Stored spreadsheet error.</summary>
+    Error,
+    /// <summary>Stored ISO date value.</summary>
+    IsoDate
 }
 
 /// <summary>One physically stored cell. ColumnNumber is one-based. RawValue is the stored lexical value,

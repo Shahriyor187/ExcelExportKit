@@ -17,12 +17,17 @@ public sealed class ExcelRecord
     }
     /// <summary>One-based physical source row number.</summary>
     public long RowNumber { get; }
+    /// <summary>Ordered names of fields in this record.</summary>
     public IReadOnlyList<string> Headers { get; }
+    /// <summary>Values in the same order as the headers.</summary>
     public IReadOnlyList<object?> Values { get; }
+    /// <summary>Gets a field by its zero-based ordinal.</summary>
     public object? this[int index] => values[index];
+    /// <summary>Gets a field by its header name.</summary>
     public object? this[string name] => values[Find(name)];
     /// <summary>Exact type access, with no implicit conversion or culture inference.</summary>
     public T Get<T>(string name) => Get<T>(Find(name));
+    /// <summary>Gets a field at the specified ordinal as the requested type.</summary>
     public T Get<T>(int index)
     {
         var value = values[index];

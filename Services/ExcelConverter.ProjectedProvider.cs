@@ -3,14 +3,18 @@ namespace ExportFiles.Services;
 /// <summary>One custom writer session. Implementations must leave the output open.</summary>
 public interface IProjectedExcelWriter : IAsyncDisposable
 {
+    /// <summary>Writes the ordered output column names.</summary>
     Task WriteHeaderAsync(IReadOnlyList<string> headers, CancellationToken cancellationToken);
+    /// <summary>Writes a projected row in header order.</summary>
     Task WriteRowAsync(IReadOnlyList<object?> values, CancellationToken cancellationToken);
+    /// <summary>Finishes writing before reporting completion.</summary>
     Task CompleteAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>A provider using the library's buffered or raw streaming projection pipeline.</summary>
 public interface IProjectedExcelFormatProvider : IExcelFormatProvider
 {
+    /// <summary>Creates a new operation-scoped writer for the supplied stream.</summary>
     IProjectedExcelWriter CreateWriter(Stream output);
 
     Task IExcelFormatProvider.WriteAsync(Stream input, Stream output, ExcelConversionOptions options,
