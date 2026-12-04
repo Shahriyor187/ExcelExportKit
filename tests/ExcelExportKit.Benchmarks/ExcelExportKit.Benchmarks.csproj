@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../ExcelExportKit.csproj" />
+    <ProjectReference Include="../../extensions/ExcelExportKit.Generator/ExcelExportKit.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
