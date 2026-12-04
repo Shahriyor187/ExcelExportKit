@@ -69,6 +69,16 @@ public sealed class ExcelConversionOptions
     public SchemaValidationReport? ValidationReport { get => validationReport; init => validationReport = value; }
     private SchemaValidationReport? validationReport;
 
+    internal ExcelConversionOptions WithProjectedProviderDefaults()
+    {
+        var copy = WithStreamSafetyDefaults();
+        copy.PreserveJsonTypes = true;
+        copy.validationReport = SchemaValidationReport.ForOperation(ValidationReport);
+        copy.columnMappings = ColumnMappings?.Select(m => m is null ? null! : m with
+        { Culture = m.Culture is null ? null : System.Globalization.CultureInfo.ReadOnly((System.Globalization.CultureInfo)m.Culture.Clone()) }).ToArray();
+        return copy;
+    }
+
     internal OperationCapture? Capture { get; private set; }
 
     internal ExcelConversionOptions WithOperationCapture(OperationCapture capture)

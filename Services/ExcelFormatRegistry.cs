@@ -45,6 +45,31 @@ public sealed class ExcelFormatRegistry
         return BuiltIns.Contains(id) || custom.ContainsKey(id);
     }
 
+    /// <summary>Dispatches raw streaming built-ins or a registered projected writer.</summary>
+    public Task ConvertStreamingAsync(Stream input, Stream output, string formatId,
+        StreamingTableOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        string id = ValidateId(formatId).ToLowerInvariant();
+        if (id is "csv" or "tsv" or "json" or "html")
+            return ExcelConverter.ConvertStreamingAsync(input, output, id, options, cancellationToken);
+        return ExcelConverter.WriteProjectedAsync(input, output, ResolveProjected(id), options, cancellationToken);
+    }
+
+    /// <summary>Dispatches raw streaming built-ins or projected writers with staged publication.</summary>
+    public Task<ConversionFileResult> ConvertStreamingFileAsync(string inputFile, string outputFile, string formatId,
+        StreamingTableOptions? options = null, long? maxOutputBytes = null, CancellationToken cancellationToken = default)
+    {
+        string id = ValidateId(formatId).ToLowerInvariant();
+        if (id is "csv" or "tsv" or "json" or "html")
+            return ExcelConverter.ConvertStreamingFileAsync(inputFile, outputFile, id, options, maxOutputBytes, cancellationToken);
+        return ExcelConverter.WriteProjectedFileAsync(inputFile, outputFile, ResolveProjected(id),
+            options, maxOutputBytes, cancellationToken);
+    }
+
+    private IProjectedExcelFormatProvider ResolveProjected(string id) =>
+        custom.TryGetValue(id, out var provider) && provider is IProjectedExcelFormatProvider projected
+            ? projected : throw new NotSupportedException("The requested format does not support projected streaming conversion.");
+
     private IExcelFormatProvider ResolveCustom(string id) =>
         custom.TryGetValue(id, out var provider) ? provider :
             throw new NotSupportedException("The requested conversion format is not registered.");
