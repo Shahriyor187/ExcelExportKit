@@ -1,8 +1,10 @@
 name: Cross-package release validation
 
 on:
+  push:
+    branches: ["feat/phase-6-acceptance"]
   pull_request:
-    branches: [master]
+    branches: [master, "feat/phase-5-extensibility"]
     paths:
       - 'Services/**'
       - 'tests/CrossPackageConsumer/**'
@@ -25,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Shahriyor187/DataExport
-          ref: cd86cfe7b1389b7c166fb0add88da7101e0426ef
+          ref: 87b45f3e7709d5f286d4e51a1fc7c4a8c8292da4
           path: data
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -71,13 +73,31 @@ jobs:
             project="$folder/$tfm.csproj"
             dotnet add "$project" package DataExport --version '[2.1.0]' --no-restore
             dotnet add "$project" package ExcelExportKit --version '[2.1.0]' --no-restore
-            cp excel/tests/CrossPackageConsumer/Program.cs "$folder/Program.cs"
+            cp excel/tests/CrossPackageConsumer/*.cs "$folder/"
+            # Runtime packages are installed from the candidate feed; only compiler
+            # projects are referenced directly until analyzer distribution is finalized.
+            python3 - "$project" "$GITHUB_WORKSPACE" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          project, root = sys.argv[1:]
+          tree = ET.parse(project)
+          group = ET.SubElement(tree.getroot(), "ItemGroup")
+          for path in ("data/extensions/DataExport.Generator/DataExport.Generator.csproj",
+                       "excel/extensions/ExcelExportKit.Generator/ExcelExportKit.Generator.csproj"):
+              ET.SubElement(group, "ProjectReference", Include=root+"/"+path,
+                            OutputItemType="Analyzer", ReferenceOutputAssembly="false")
+          tree.write(project, encoding="utf-8")
+          PY
             dotnet restore "$project" --configfile "$work/NuGet.Config" --packages "$work/packages" --force --no-cache
             python3 - "$folder/obj/project.assets.json" <<'PY'
           import json, sys
           data = json.load(open(sys.argv[1], encoding="utf-8"))
           for name in ("DataExport", "ExcelExportKit"):
-              assert name + "/2.1.0" in data["libraries"], name
+              key = name + "/2.1.0"
+              assert data["libraries"][key]["type"] == "package", name
+              for target in data["targets"].values():
+                  if key in target:
+                      other = "ExcelExportKit" if name == "DataExport" else "DataExport"
+                      assert other not in target[key].get("dependencies", {}), name
           PY
             echo "Cross-package consumer: $tfm"
             dotnet run --project "$project" -c Release --no-restore
