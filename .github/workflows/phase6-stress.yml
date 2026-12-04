@@ -1,0 +1,41 @@
+name: Phase 6 stress and endurance
+on:
+  push:
+    branches: ["feat/phase-6-acceptance"]
+  pull_request:
+    branches: ["feat/phase-5-extensibility", master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [large, repeat]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/ExcelExportKit.Benchmarks/ExcelExportKit.Benchmarks.csproj -c Release
+      - name: Generate independent workbook and verify workload
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          rows=100000
+          if [[ "$MODE" == large ]]; then rows=1000000; fi
+          python3 tests/ExcelExportKit.Benchmarks/endurance_fixture.py "$RUNNER_TEMP/stress.xlsx" "$rows"
+          dotnet run --no-build -c Release --project tests/ExcelExportKit.Benchmarks/ExcelExportKit.Benchmarks.csproj -- --endurance "$MODE" "$RUNNER_TEMP/stress.xlsx" "$rows" | tee results/"$MODE".log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: excelexportkit-stress-${{ matrix.mode }}
+          path: results/
+          if-no-files-found: warn
