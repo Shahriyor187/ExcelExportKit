@@ -1,6 +1,6 @@
-# Production integration guide (v2.1 candidate)
+# Production integration guide (published v2.1 and development preview)
 
-These examples require the v2.1 source or the corresponding released package. Prefer a supported .NET 10 runtime.
+The original download and upload examples work with published v2.1.0. For unreleased staged conversion, raw streaming and typed extraction, see the [development guide](DEVELOPMENT_GUIDE.md). Prefer a supported .NET 10 runtime.
 
 ## Authenticated download from a trusted workbook
 
@@ -56,7 +56,7 @@ static Task ConvertUploadAsync(Stream upload, Stream output,
 
 Seekable inputs must start at zero. Seekable output must be empty and at zero. Non-seekable input is rejected by default; explicit buffering is bounded during copying. Stream API defaults are 64 MiB compressed input, 256 MiB expanded archive, 4096 entries and 1,000,000 selected cells. Legacy path APIs retain optional limits. Set tighter limits for your workload. Limit the size of generated files separately, especially PDF and DOCX; input limits do not bound output size or process memory.
 
-ClosedXML loads workbooks into memory; stream support is not a forward-only XLSX parser. PDF and Word use private staging, which consumes disk space. Embedded images are opt-in and restricted by count, byte size and original/displayed dimensions; this does not guarantee safe decoding of hostile files. Disable them when not needed. Print sections have bounded counts and an optional cumulative cell budget. Keep dependency versions current and review advisory feeds.
+The released ClosedXML-based engine loads workbooks into memory; stream support alone is not a forward-only XLSX parser. The unreleased raw streaming engine provides a separate, bounded extraction path with different value and formula semantics. PDF and Word use private staging, which consumes disk space. Embedded images are opt-in and restricted by count, byte size and original/displayed dimensions; this does not guarantee safe decoding of hostile files. Disable them when not needed. Print sections have bounded counts and an optional cumulative cell budget. Keep dependency versions current and review advisory feeds.
 
 ## Cancellation and cleanup
 

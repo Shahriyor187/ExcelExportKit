@@ -42,6 +42,8 @@ for target in net8.0 net10.0; do
     --packages "$tmp/packages" --force --no-cache
   dotnet run --project "$folder/$target.csproj" \
     --configuration Release --no-restore
+  cp "$repo/examples/DevelopmentPreview/Program.cs.txt" "$folder/Program.cs"
+  dotnet run --project "$folder/$target.csproj" --configuration Release --no-restore
   for code in EEX001 EEX002 EEX003; do
     cp "$repo/tests/ExcelExportKit.PackageConsumer/negative/$code.cs.txt" "$folder/Program.cs"
     if dotnet build "$folder/$target.csproj" -c Release --no-restore > "$tmp/$target-$code.log" 2>&1; then

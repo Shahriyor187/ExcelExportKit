@@ -7,11 +7,15 @@
 Convert Excel worksheets (`.xlsx`) to CSV, TSV, JSON, PDF and Word (DOCX), with worksheet selection, optional PDF formatting and batch conversion. Version 2.1.0 includes dedicated TSV conversion, row windows, stream input/output and progress reporting.
 
 
-> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/ExcelExportKit/2.1.0). The released features below are available in v2.1.0; the separately marked Phase 1 preview section is unreleased. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/ExcelExportKit/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production.
+> **Release status:** [v2.1.0 is available on NuGet](https://www.nuget.org/packages/ExcelExportKit/2.1.0). The released features below are available in v2.1.0; all sections marked preview are unreleased. See the [release notes](docs/RELEASE_V2_1_NOTES.md) and [v2.0.0 source](https://github.com/Shahriyor187/ExcelExportKit/tree/v2.0.0) for earlier-version reference. The package targets .NET 8 and .NET 10; prefer a supported .NET 10 runtime in production.
+
+## Development candidate guide (unreleased)
+
+See the [development guide](docs/DEVELOPMENT_GUIDE.md) for API selection, migration, security boundaries and an executable example. New typed extraction, generated binders, custom format providers, parallel processing and telemetry are development-candidate features, not part of the currently published v2.1.0.
 
 ## Phase 1 production conversion pipeline (unreleased preview)
 
-These APIs are on the Phase 1 development branch and **are not yet available in the published v2.1.0 package**.
+These APIs are in the development candidate and **are not yet available in the published v2.1.0 package**.
 
 ```csharp
 using ExportFiles.Services;
@@ -434,3 +438,11 @@ Use `InspectWorkbookAsync` for sheet metadata, `InspectWorksheetAsync` for bound
 ## Professional reporting (Phase 4 preview, unreleased)
 
 Use `PdfReportLayout` and `WordReportLayout` for configurable report page geometry, headings, table appearance and footers. Register trusted TrueType fonts at startup with `PdfReportFonts.Register`; DOCX font names are viewer metadata, not embedded assets. Standalone HTML reporting works in buffered and raw streaming conversion. See [PDF](docs/PHASE_4C_PDF_LAYOUT.md), [DOCX](docs/PHASE_4D_WORD_LAYOUT.md), [fonts](docs/PHASE_4E_REPORT_FONTS.md), [HTML](docs/PHASE_4F_HTML.md), [rendering](docs/PHASE_4G_RENDERING.md), and [acceptance](docs/PHASE_4H_ACCEPTANCE.md).
+
+## Extensibility (Phase 5 preview, unreleased)
+
+Use `ReadBoundRecordsAsync<T>` to resolve projected column ordinals once. Annotate a partial model with `GenerateExcelRecordMap`, `ExcelRecordConstructor` and `ExcelMapColumn` for a compile-time binder. The candidate NuGet package bundles the analyzer without a separate runtime dependency. `ExcelFormatRegistry` supports trusted custom conversion providers and projected writers. `ReadParallelRecordsAsync` and `ExcelParallel.SelectAsync` provide bounded ordered processing. `ConversionTelemetry` exposes opt-in activity and meter instrumentation for staged file operations. See [the development guide](docs/DEVELOPMENT_GUIDE.md), [generated mapping](docs/PHASE_5B_GENERATED_MAPPING.md), [projected providers](docs/PHASE_5E_PROJECTED_PROVIDERS.md), [telemetry](docs/PHASE_5F_TELEMETRY.md) and [parallel processing](docs/PHASE_5G_PARALLEL.md).
+
+## Acceptance evidence (Phase 6 preview, unreleased)
+
+See [stress](docs/PHASE_6A_STRESS.md), [fuzz](docs/PHASE_6B_FUZZ.md), [security](docs/PHASE_6C_SECURITY.md), [cross-package integration](docs/PHASE_6D_INTEGRATION.md), [installed analyzers](docs/PHASE_6E_ANALYZER.md) and [release comparison](docs/PHASE_6F_REGRESSION.md). These are scoped synthetic acceptance workloads, not certification or a universal performance guarantee.
