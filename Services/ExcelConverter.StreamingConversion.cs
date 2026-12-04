@@ -170,7 +170,7 @@ public static partial class ExcelConverter
                 var record = new Dictionary<string, object?>(headers!.Length, StringComparer.Ordinal);
                 for (int i = 0; i < headers.Length; i++)
                     record.Add(headers[i], options.PreserveJsonTypes ? row[i] : StreamingDisplay(row[i]));
-                await JsonSerializer.SerializeAsync(output, options.JsonNestDottedNames ? JsonHierarchy.Shape(record) : record, cancellationToken: token).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync<object>(output, options.JsonNestDottedNames ? (object)JsonHierarchy.Shape(record) : record, cancellationToken: token).ConfigureAwait(false);
                 first = false;
             }
             else if (html) await htmlWriter!.Row(row.Values.Select(StreamingDisplay)).ConfigureAwait(false);
