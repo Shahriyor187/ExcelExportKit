@@ -12,5 +12,6 @@ public sealed class ExcelRecordConstructorAttribute : Attribute { }
 [AttributeUsage(AttributeTargets.Parameter, Inherited = false)]
 public sealed class ExcelMapColumnAttribute(string name) : Attribute
 {
+    /// <summary>Source column name used by the generated record map.</summary>
     public string Name { get; } = name;
 }

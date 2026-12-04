@@ -1,22 +1,40 @@
 namespace ExportFiles.Services;
 
-public enum PdfReportPaper { A4, Letter }
+/// <summary>Supported report paper sizes.</summary>
+public enum PdfReportPaper
+{
+    /// <summary>ISO A4 paper.</summary>
+    A4,
+    /// <summary>US Letter paper.</summary>
+    Letter
+}
 
 /// <summary>Opt-in report appearance. Table styling applies to plain PDF mode only.</summary>
 public sealed class PdfReportLayoutOptions
 {
+    /// <summary>Paper size of the generated PDF.</summary>
     public PdfReportPaper Paper { get; init; }
+    /// <summary>Page margins in centimetres.</summary>
     public float MarginCentimetres { get; init; } = 1.5f;
+    /// <summary>Body text font size.</summary>
     public float BodyFontSize { get; init; } = 9;
     /// <summary>Built-in PDF family or a custom family registered through PdfReportFonts.</summary>
     public string? FontFamily { get; init; }
+    /// <summary>Title font size.</summary>
     public float TitleFontSize { get; init; } = 14;
+    /// <summary>Optional report subtitle.</summary>
     public string? Subtitle { get; init; }
+    /// <summary>Optional text in the page footer.</summary>
     public string? FooterText { get; init; }
+    /// <summary>Whether to show page numbers.</summary>
     public bool ShowPageNumbers { get; init; } = true;
+    /// <summary>Hexadecimal table header color.</summary>
     public string HeaderColor { get; init; } = "#1a4a8a";
+    /// <summary>Optional hexadecimal alternating row color.</summary>
     public string? AlternateRowColor { get; init; }
+    /// <summary>Padding inside table cells.</summary>
     public float CellPadding { get; init; } = 5;
+    /// <summary>Relative weights used to allocate column widths.</summary>
     public IReadOnlyList<float>? ColumnWeights { get; init; }
 }
 
