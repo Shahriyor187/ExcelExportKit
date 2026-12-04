@@ -46,6 +46,7 @@ public sealed class HtmlReportTests : IDisposable
         Assert.DoesNotContain("<td>-1</td>", text);
         Assert.Contains("<td>7</td>", text);
         Assert.Contains("Content-Security-Policy", text);
+        Assert.Contains("@media screen and (max-width:600px){th{overflow-wrap:normal}}", text);
         Assert.Contains("#123456", text);
         Assert.EndsWith("</html>", text);
         Assert.Equal(2, result.Summary!.RowsSelected);

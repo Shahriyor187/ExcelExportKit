@@ -2,7 +2,7 @@ name: Cross-package release validation
 
 on:
   push:
-    branches: ["feat/phase-6-acceptance"]
+    branches: [master, "feat/phase-6-acceptance"]
   pull_request:
     branches: [master, "feat/phase-5-extensibility"]
     paths:
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Shahriyor187/DataExport
-          ref: deabc2f02f1e3bb11324bfc6ebad02f03e1607e3
+          ref: 5a7a7fa421a1ec616432cf4da6095a0d61910fad
           path: data
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
