@@ -1,6 +1,6 @@
-# ExcelExportKit 2.2.0 — release candidate notes
+# ExcelExportKit 2.2.0 — release notes
 
-Version 2.2.0 is staged for exact-package validation. Publication requires separate approval; the existing 2.1.0 package is unchanged.
+Published December 4, 2026: [NuGet](https://www.nuget.org/packages/ExcelExportKit/2.2.0) · [GitHub release](https://github.com/Shahriyor187/ExcelExportKit/releases/tag/v2.2.0). The release tag points to `e2aa3c640c4014b00cd05b21f943298ab5cb5f4d`. The existing 2.1.0 package is unchanged.
 
 ## What's new
 
@@ -17,6 +17,13 @@ Existing APIs remain available; compatibility is checked against published 2.1.0
 
 ## Evidence
 
-[Stress](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321590), [core and installed examples](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321707), [cross-package integration](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321518), and [release comparison](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47296395954). Three million stress records and six million release-comparison records were processed in the scoped workloads. No 25% review flag in the cited comparison. These are historical results, not evidence of the future versioned commit.
+[Stress](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321590), [core and installed examples](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321707), [cross-package integration](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47300321518), and [release comparison](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47296395954). Three million stress records and six million release-comparison records were processed in the scoped workloads. No 25% review flag in the cited comparison. These are historical development results.
 
-See [final acceptance checklist](PHASE_6H_RELEASE_READINESS.md). These notes do not authorize publication or creation of a release tag.
+## Final release evidence
+
+- [Final master CI](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47315336674): 730 core test executions passed across .NET 8 and .NET 10, with no compiler warnings reported in core CI.
+- [Final release performance comparison](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47315336676): passed configured review thresholds.
+- [Public data interoperability validation](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47315033812): 959 CSV round-trip records and 756 original workbook numeric observations verified on each framework using the exact versioned candidates.
+- [Publication workflow](https://github.com/Shahriyor187/ExcelExportKit/actions/runs/47316240465): NuGet accepted both package and symbol uploads.
+
+Public and synthetic datasets do not replace deployment-specific validation. The original [Phase 6H checklist](PHASE_6H_RELEASE_READINESS.md) is historical planning evidence.
